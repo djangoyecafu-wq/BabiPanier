@@ -23,7 +23,9 @@ function validateSlot(day,h){
 function initial(){
  return {next:100,shops:[],offers:seed.map(a=>({...a,sid:0,qty:4,open:true})),sales:[],fee:15}
 }
-function available(s,a){return a.qty-s.sales.filter(o=>o.aid===a.id&&o.status!=='cancelled').length}
+function units(orders){return orders.reduce((n,o)=>n+(o.count||1),0)}
+function shipping(a,zone){return a.city===cities[zone]?1000:1500}
+function available(s,a){return a.qty-units(s.sales.filter(o=>o.aid===a.id&&o.status!=='cancelled'))}
 function check(ok,msg='Action non autorisée.'){if(!ok)throw new Error(msg)}
 function change(s,b,user,admin){
  const shop=s.shops.find(x=>x.owner===user)
@@ -50,7 +52,7 @@ function change(s,b,user,admin){
   s.offers.unshift({...a,id:s.next++,open:true,day:b.day,h:b.h,qty:b.qty});break}
  case 'stock':{
   check(a&&a.sid&&!a.blocked&&owns(a)&&active(a)&&!slotClosed(a)&&num(b.qty,0,99),'Stock indisponible.')
-  const taken=s.sales.filter(x=>x.aid===a.id&&x.status!=='cancelled').length
+  const taken=a.qty-available(s,a)
   check(b.qty>=taken,'Tu as déjà '+taken+' panier(s) réservé(s) ou retiré(s).')
   a.qty=b.qty;break}
  case 'revise':{
@@ -77,13 +79,28 @@ function change(s,b,user,admin){
   s.offers.unshift({day:b.day,allergy:b.allergy.trim(),storage:b.storage.trim(),id:s.next++,sid:shop.id,name:b.name,desc:b.desc,shop:shop.name,area:shop.area,city:cities[shop.city],p:b.p,old:b.old,qty:b.qty,img:b.img,k:b.k,h:b.h,open:true});break
  case 'pause':check(a&&owns(a)&&active(a));a.open=!a.open;break
  case 'fee':check(admin&&num(b.fee,0,30),'Choisis un taux entre 0 et 30 %.');s.fee=b.fee;break
- case 'reserve':
-  check(a&&!a.blocked&&!slotClosed(a)&&a.open&&active(a)&&available(s,a)>0,'Panier indisponible. Actualise le catalogue.')
+ case 'reserve':{
+  const count=b.count??1,express=b.express===true
+  check(a&&!a.blocked&&!slotClosed(a)&&a.open&&active(a)&&num(count,1,5)&&available(s,a)>=count,'Quantité indisponible. Actualise le catalogue.')
   check(num(b.method,0,4)&&!s.sales.some(x=>x.client===user&&x.aid===a.id&&x.status==='waiting'),'Déjà réservé.')
-  s.sales.unshift({id:s.next++,aid:a.id,sid:a.sid,client:user,method:b.method,code:crypto.randomUUID().slice(0,8).toUpperCase(),amount:a.p,fee:Math.round(a.p*s.fee/100),status:'waiting',time:Date.now(),attempts:0});break
- case 'cancel':check(o&&o.status==='waiting'&&(o.client===user||owns(o)||admin));o.status='cancelled';break
+  if(express)check(num(b.zone,0,cities.length-1)&&num(b.spot,0,2),'Sélectionne un point de livraison fictif.')
+  const charge=express?shipping(a,b.zone):0
+  const amount=count*a.p
+  s.sales.unshift({id:s.next++,aid:a.id,sid:a.sid,client:user,method:b.method,count,express,charge,...(express?{zone:b.zone,spot:b.spot,step:0}:{}),code:crypto.randomUUID().slice(0,8).toUpperCase(),amount,fee:Math.round(a.p*s.fee/100)*count,status:'waiting',time:Date.now(),attempts:0});break}
+ case 'advance':{
+  check(o?.express&&o.status==='waiting'&&o.step===b.step&&active(o)&&!s.offers.find(x=>x.id===o.aid)?.blocked,'Étape indisponible.')
+  if(o.step===0)check(owns(o)||admin||(!o.sid&&o.client===user))
+  else if(o.step===1)check(owns(o)||admin||o.client===user)
+  else if(o.step===2){
+   check(o.client===user||admin)
+   check(o.attempts<5,'Code bloqué. Signale un souci.')
+   if(o.code!==b.code){o.attempts++;return 'Code de réception incorrect.'}
+   o.status='picked'
+  }else throw Error('Déjà livré.')
+  o.step++;break}
+ case 'cancel':check(o&&o.status==='waiting'&&!(o.express&&o.step>=2)&&(o.client===user||owns(o)||admin),'Annulation impossible après le départ.');o.status='cancelled';break
  case 'pickup':
-  check(o&&owns(o)&&active(o)&&!s.offers.find(x=>x.id===o.aid)?.blocked&&o.status==='waiting','Retrait indisponible.')
+  check(o&&!o.express&&owns(o)&&active(o)&&!s.offers.find(x=>x.id===o.aid)?.blocked&&o.status==='waiting','Retrait indisponible.')
   check(o.attempts<5,'Trop d’essais. Annule puis renouvelle la réservation.')
   if(o.code!==b.code){o.attempts++;return 'Code incorrect. Il reste '+(5-o.attempts)+' essai(s).'}
   o.status='picked';break
@@ -97,14 +114,14 @@ function view(s,user,admin){
  const shop=s.shops.find(x=>x.owner===user)
  const own=s.sales.filter(x=>x.client===user)
  const pro=x=>x.sid===0?admin:x.sid===shop?.id
- const clean=({code,client,attempts,...x})=>x
+ const clean=({code,client,attempts,spot,...x})=>x
  return {admin,favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
  offers:s.offers.map(x=>{
  const visible=!x.blocked&&!slotClosed(x)&&x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
  const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
  return {...x,blocked:(admin||pro(x))?x.blocked:!!x.blocked,expired:slotClosed(x),visible,left:available(s,x),stars:rated.length?(rated.reduce((t,o)=>t+o.rating,0)/rated.length).toFixed(1):null}
  }).filter(x=>admin||x.visible||pro(x)||own.some(o=>o.aid===x.id)),
- own:own.map(o=>({...clean(o),code:o.status==='waiting'?o.code:null})),
+ own:own.map(o=>({...clean(o),spot:o.spot,code:o.status==='waiting'&&(!o.express||o.step===2)?o.code:null})),
  pro:s.sales.filter(pro).map(o=>{const {issue,...row}=clean(o);return row}),
  all:admin?s.sales.map(clean):[]}
 }
