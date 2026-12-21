@@ -8,4 +8,5 @@ node mobile/build.mjs
 cd mobile/www
 node ../../pilot/test-ui.cjs
 cd ../..
+(cd mobile && npm run build)
 node pilot/test-connected.mjs
