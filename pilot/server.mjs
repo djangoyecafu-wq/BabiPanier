@@ -221,7 +221,11 @@ function staffChange(s,b,uid,admin,ctx,ownerEmail){
   }
   const row=old||{id:s.next++}
   if(lead!==undefined)row.lead=lead
-  Object.assign(row,{name,city:b.city,stage:b.stage,date,outcome,barrier})
+  const agent=b.agent??old?.agent??0,step=b.step??old?.step??0
+  check(Number.isInteger(agent)&&agent>=0&&agent<=3&&Number.isInteger(step)&&step>=0&&step<=8,'Attribution ou étape incorrecte.')
+  check(!step||outcome===1||b.stage===4,'Confirme que le commerce souhaite un essai.')
+  check(step!==8||b.stage===3||b.stage===4,'Sélectionne Essai terminé pour valider le parcours.')
+  Object.assign(row,{name,city:b.city,stage:b.stage,date,outcome,barrier,agent,step:b.stage===4?0:step})
   if(!old)s.visits.push(row)
   record(s,admin?'Fondateur':member.email,'visit',row.id)
   return
