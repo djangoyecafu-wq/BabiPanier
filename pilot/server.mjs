@@ -191,6 +191,14 @@ async function staffContext(s,req,uid,email,admin){
  const active=own&&session.approved
  return {member,hash,own,active,can:p=>!!active&&member.rights.includes(p)}
 }
+const marcoryLeads=[
+ ["Chri’s Saveur et Gourmandise","Angle des rues du 7 Décembre et Paul Langevin","2721258369","https://www.goafricaonline.com/ci/127702-chris-saveur-gourmandise-boulangeries-patisseries-abidjan-cote-ivoire"],
+ ["Maison Kayser · Zone 4","Rue du 7 Décembre","0787443535","https://baab.ci/etablissements_baab/maison-kayser-zone-4/"],
+ ["Des Gâteaux et du Pain · Zone 4","Rue du Dr Blanchard","0748988366","https://baab.ci/etablissements_baab/des-gateaux-et-du-pain-zone-4/"],
+ ["Pistache et Chocolat","Prima Center","0779066760","https://baab.ci/etablissements_baab/pistache-et-chocolat/"],
+ ["Pikado","Zone 4 · confirmer le repère par téléphone","0705661111","https://baab.ci/etablissements_baab/pikado/"]
+]
+
 function staffChange(s,b,uid,admin,ctx,ownerEmail){
  const {member,hash,can}=ctx
  if(b.op==='visit'){
@@ -206,7 +214,13 @@ function staffChange(s,b,uid,admin,ctx,ownerEmail){
   const old=s.visits.find(x=>x.id===b.id)
   check(b.id===undefined||old)
   check(!s.visits.some(x=>x!==old&&x.city===b.city&&x.name.toLowerCase()===name.toLowerCase()),'Cette enseigne figure déjà dans cette commune.')
+  const lead=old?.lead??b.lead
+  if(lead!==undefined){
+   check(Number.isInteger(lead)&&marcoryLeads[lead]&&b.city===1&&name===marcoryLeads[lead][0],'Enseigne ou commune incorrecte.')
+   check(!s.visits.some(x=>x!==old&&x.lead===lead),'Un suivi existe déjà.')
+  }
   const row=old||{id:s.next++}
+  if(lead!==undefined)row.lead=lead
   Object.assign(row,{name,city:b.city,stage:b.stage,date,outcome,barrier})
   if(!old)s.visits.push(row)
   record(s,admin?'Fondateur':member.email,'visit',row.id)
@@ -300,7 +314,7 @@ function staffChange(s,b,uid,admin,ctx,ownerEmail){
 function staffView(s,uid,admin,ctx){
  const v=view(s,uid,admin)
  const {member,own,active,can}=ctx
- if(admin||can('shops'))v.visits=s.visits||[]
+ if(admin||can('shops')){v.visits=s.visits||[];v.leads=marcoryLeads}
  if(admin){
   v.team=(s.team||[]).map(({id,email,role,rights,session,lastApproval})=>({id,email,role,rights,lastApproval,...(session?.until>Date.now()?{until:session.until,request:session.request,approved:session.approved}:{})}))
   v.history=s.history||[]
