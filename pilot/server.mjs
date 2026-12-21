@@ -13,6 +13,13 @@ const seed=[
 ['Pain à partager','Four du Sud',8,1,900,1800,18,4,'Pains assortis'],
 ['Poulet du littoral','Côté plage',9,2,2000,5000,19,1,'Poulet et attiéké']
 ].map(([name,shop,c,k,p,old,h,img,desc],id)=>({name,shop,city:cities[c],k,p,old,h,img,desc,id}));
+function dayAt(offset=0){return new Date(Date.now()+offset*86400000).toISOString().slice(0,10)}
+function slotClosed(a){return !!a.day && Date.parse(a.day+'T'+String(a.h+1).padStart(2,'0')+':00:00Z')<=Date.now()}
+function validateSlot(day,h){
+ check(typeof day==='string'&&[0,1,2,3,4,5,6].some(i=>dayAt(i)===day)&&!slotClosed({day,h}),'Choisis un créneau à venir dans les sept prochains jours.')
+}
+
+
 function initial(){
  return {next:100,shops:[],offers:seed.map(a=>({...a,sid:0,qty:4,open:true})),sales:[],fee:15}
 }
@@ -28,32 +35,55 @@ function change(s,b,user,admin){
  const str=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max
  switch(b.op){
  case 'favorite':{
-  check(a&&active(a)&&a.open)
+  check(a&&active(a)&&a.open&&!a.blocked&&!slotClosed(a))
   s.favorites=s.favorites||[]
   const found=s.favorites.some(x=>x.uid===user&&x.id===a.id)
   if(found)s.favorites=s.favorites.filter(x=>x.uid!==user||x.id!==a.id)
   else s.favorites.push({uid:user,id:a.id})
   break}
+ case 'relist':{
+  check(a&&a.sid&&!a.blocked&&owns(a)&&active(a)&&num(b.qty,1,99)&&num(b.h,8,22)&&b.confirm===true,'Vérifie le stock et le contenu du jour.')
+  validateSlot(b.day,b.h)
+  check(a.allergy&&a.storage,'Complète d’abord les informations alimentaires.')
+  const duplicate=s.offers.some(x=>x.sid===a.sid&&x.name===a.name&&x.open&&x.day===b.day&&x.h===b.h)
+  check(!duplicate,'Ce panier est déjà publié à cette heure. Ajuste le stock.')
+  s.offers.unshift({...a,id:s.next++,open:true,day:b.day,h:b.h,qty:b.qty});break}
+ case 'stock':{
+  check(a&&a.sid&&!a.blocked&&owns(a)&&active(a)&&!slotClosed(a)&&num(b.qty,0,99),'Stock indisponible.')
+  const taken=s.sales.filter(x=>x.aid===a.id&&x.status!=='cancelled').length
+  check(b.qty>=taken,'Tu as déjà '+taken+' panier(s) réservé(s) ou retiré(s).')
+  a.qty=b.qty;break}
+ case 'revise':{
+  check(shop?.status==='refused'&&str(b.name,40)&&str(b.area,50)&&num(b.city,0,9))
+  Object.assign(shop,{name:b.name.trim(),area:b.area.trim(),city:b.city,status:'pending',reason:''});break}
+ case 'hold':{
+  check(admin&&a&&a.sid&&str(b.reason,150))
+  a.blocked=b.reason.trim();break}
+ case 'release':check(admin&&a&&a.blocked);delete a.blocked;break
  case 'apply':
   check(!shop&&str(b.name,40)&&str(b.area,50)&&num(b.city,0,9),'Vérifie les informations du commerce.')
   s.shops.push({id:s.next++,owner:user,status:'pending',name:b.name.trim(),area:b.area.trim(),city:b.city});break
  case 'review':{
   const m=s.shops.find(x=>x.id===b.id)
   check(admin&&m&&['ok','paused','refused'].includes(b.status))
+  m.reason=b.status==='refused'&&str(b.reason,150)?b.reason.trim():''
   m.status=b.status;break}
  case 'publish':
   check(shop?.status==='ok')
   check(str(b.name,48)&&str(b.desc,120)&&num(b.p,1,999998)&&num(b.old,b.p+1,999999)&&num(b.qty,1,99)&&num(b.img,0,5)&&num(b.k,1,3)&&num(b.h,8,22),'Vérifie le prix réduit, le stock et le contenu.')
-  s.offers.unshift({id:s.next++,sid:shop.id,name:b.name,desc:b.desc,shop:shop.name,area:shop.area,city:cities[shop.city],p:b.p,old:b.old,qty:b.qty,img:b.img,k:b.k,h:b.h,open:true});break
+  validateSlot(b.day,b.h)
+  check(str(b.allergy,120)&&str(b.storage,120),'Précise les allergènes et la conservation.')
+  check(!s.offers.some(x=>x.sid===shop.id&&x.open&&x.name===b.name&&x.day===b.day&&x.h===b.h),'Créneau déjà publié. Ajuste le stock.')
+  s.offers.unshift({day:b.day,allergy:b.allergy.trim(),storage:b.storage.trim(),id:s.next++,sid:shop.id,name:b.name,desc:b.desc,shop:shop.name,area:shop.area,city:cities[shop.city],p:b.p,old:b.old,qty:b.qty,img:b.img,k:b.k,h:b.h,open:true});break
  case 'pause':check(a&&owns(a)&&active(a));a.open=!a.open;break
  case 'fee':check(admin&&num(b.fee,0,30),'Choisis un taux entre 0 et 30 %.');s.fee=b.fee;break
  case 'reserve':
-  check(a&&a.open&&active(a)&&available(s,a)>0,'Panier indisponible. Actualise le catalogue.')
+  check(a&&!a.blocked&&!slotClosed(a)&&a.open&&active(a)&&available(s,a)>0,'Panier indisponible. Actualise le catalogue.')
   check(num(b.method,0,4)&&!s.sales.some(x=>x.client===user&&x.aid===a.id&&x.status==='waiting'),'Déjà réservé.')
   s.sales.unshift({id:s.next++,aid:a.id,sid:a.sid,client:user,method:b.method,code:crypto.randomUUID().slice(0,8).toUpperCase(),amount:a.p,fee:Math.round(a.p*s.fee/100),status:'waiting',time:Date.now(),attempts:0});break
  case 'cancel':check(o&&o.status==='waiting'&&(o.client===user||owns(o)||admin));o.status='cancelled';break
  case 'pickup':
-  check(o&&owns(o)&&active(o)&&o.status==='waiting','Retrait indisponible.')
+  check(o&&owns(o)&&active(o)&&!s.offers.find(x=>x.id===o.aid)?.blocked&&o.status==='waiting','Retrait indisponible.')
   check(o.attempts<5,'Trop d’essais. Annule puis renouvelle la réservation.')
   if(o.code!==b.code){o.attempts++;return 'Code incorrect. Il reste '+(5-o.attempts)+' essai(s).'}
   o.status='picked';break
@@ -70,9 +100,9 @@ function view(s,user,admin){
  const clean=({code,client,attempts,...x})=>x
  return {admin,favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
  offers:s.offers.map(x=>{
- const visible=x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
+ const visible=!x.blocked&&!slotClosed(x)&&x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
  const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
- return {...x,visible,left:available(s,x),stars:rated.length?(rated.reduce((t,o)=>t+o.rating,0)/rated.length).toFixed(1):null}
+ return {...x,blocked:(admin||pro(x))?x.blocked:!!x.blocked,expired:slotClosed(x),visible,left:available(s,x),stars:rated.length?(rated.reduce((t,o)=>t+o.rating,0)/rated.length).toFixed(1):null}
  }).filter(x=>admin||x.visible||pro(x)||own.some(o=>o.aid===x.id)),
  own:own.map(o=>({...clean(o),code:o.status==='waiting'?o.code:null})),
  pro:s.sales.filter(pro).map(o=>{const {issue,...row}=clean(o);return row}),
