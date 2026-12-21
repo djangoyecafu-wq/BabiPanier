@@ -110,7 +110,7 @@ dialog{max-height:88dvh}.body{padding:20px 20px max(24px,env(safe-area-inset-bot
 @media(prefers-reduced-motion:no-preference){button:active{transform:scale(.98)}dialog[open]{animation:enter .2s ease-out}@keyframes enter{from{opacity:.5;translate:0 10px}}}
 </style></head><body>
 <header><strong id="brand">Babi<span>Panier</span></strong><select id="city" aria-label="Commune"><option value="">Tout Abidjan</option></select></header>
-<div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · V7.2 · ESSAI</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button> <button id="enroll" hidden onclick="getStarted()">Créer mon profil</button></section>
+<div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · V7.3 · ESSAI</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button> <button id="enroll" hidden onclick="getStarted()">Créer mon profil</button></section>
 <label id="search"><input id="q" type="search" placeholder="Panier, commerce, commune…" aria-label="Rechercher"></label><div class="shortcuts"><button id="near" onclick="locate()">Autour de moi</button><button class="mini" onclick="cityMap()">Carte</button><button id="filterBtn" class="mini" onclick="filters()">Filtres</button><button class="mini" aria-label="Actualiser" onclick="request(null,'Catalogue actualisé')">↻</button></div><div role="status" id="notice"></div><div id="cats"></div></div>
 <div class="row"><h2 id="heading" aria-live="polite"></h2><select id="sort" aria-label="Trier"><option>Suggestions</option><option>Prix croissant</option><option>Retrait tôt</option><option disabled>Distance</option></select></div>
 <div id="shortlist"></div><div id="extras"></div><div id="list"></div></main><footer><button class="link" onclick="getStarted()">Premiers pas</button><button class="link" onclick="installHelp()">Installer</button><button class="link" onclick="rules()">Confidentialité</button><br>Offres de test · Visuels IA ou commerçants<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
@@ -322,7 +322,7 @@ function forecast(id){
  const example=id===undefined
  const target=example?{sid:-1,k:1,name:'Viennoiseries',h:18,p:1500}:getOffer(id)
  const rows=example?[4,6,3,7,5,4,6].map((taken,i)=>({...target,taken,qty:7,day:dayAt(-7*(i+1))})):forecastRows()
- show('<div class="body">'+tag(example?'Exemple fictif · V7.2':'Historique du pilote')+'<h2>Combien en proposer ?</h2><b>'+target.name+'</b><p>Estimation des paniers récupérés pour un prochain créneau à Abidjan.</p><form id="predict">'+slotInput(target.h)+'</form><div id="prediction" aria-live="polite"></div><details><summary>Comment estimer la demande ?</summary><p>Le modèle privilégie les ventes du même commerce et de la même catégorie, avec un horaire, un jour de semaine, un prix et un nom proches. Il compare jusqu’à 7 créneaux terminés, encore ouverts dans l’historique. Seuls les retraits et livraisons terminés comptent.</p><p>Un stock épuisé peut masquer une demande plus forte. Vérifie les invendus du jour. Aucune publication automatique.</p></details></div>')
+ show('<div class="body">'+tag(example?'Exemple fictif · V7.3':'Historique du pilote')+'<h2>Combien en proposer ?</h2><b>'+target.name+'</b><p>Estimation des paniers récupérés pour un prochain créneau à Abidjan.</p><form id="predict">'+slotInput(target.h)+'</form><div id="prediction" aria-live="polite"></div><details><summary>Comment estimer la demande ?</summary><p>Le modèle privilégie les ventes du même commerce et de la même catégorie, avec un horaire, un jour de semaine, un prix et un nom proches. Il compare jusqu’à 7 créneaux terminés, encore ouverts dans l’historique. Seuls les retraits et livraisons terminés comptent.</p><p>Un stock épuisé peut masquer une demande plus forte. Vérifie les invendus du jour. Aucune publication automatique.</p></details></div>')
  const update=()=>{
   const form=$('#predict').elements
   const day=form?.day.value||dayAt(1),h=form?8+Number(form.hour.value):target.h
@@ -365,6 +365,7 @@ function toggleExamples(){
 
 function activity(){
  const items=[]
+ for(const m of state.team||[])if(m.request&&!m.approved)items.push({key:'access-'+m.request,text:'Demande de connexion · '+titles[m.role],page:6})
  const pref=get('alerts'+person,null)
  if(pref)for(const a of data.filter(a=>a.visible&&a.left>0&&(!pref.city||cities[pref.city-1]===a.city)&&(!pref.kind||a.k===pref.kind)&&a.p<=pref.limit)){
   items.push({key:'offer-'+a.id,text:a.name+' · '+a.city+' · '+money(a.p),offer:a.id})
@@ -509,7 +510,8 @@ async function request(body,notice='',next,quiet=false){
   }
   result={...view(s,personKey,person==='self'),founder:true,rev:s.rev||0,error}
  }
- if(quiet&&JSON.stringify(state.staff)===JSON.stringify(result.staff)&&((state.rev===result.rev&&state.offers.every(a=>a.expired===slotClosed(a)))||dialog.open||page===3||document.activeElement?.matches?.('input,select,textarea')))return
+ if(quiet&&JSON.stringify(state.team)===JSON.stringify(result.team)&&JSON.stringify(state.staff)===JSON.stringify(result.staff)&&((state.rev===result.rev&&state.offers.every(a=>a.expired===slotClosed(a)))||dialog.open||page===3||document.activeElement?.matches?.('input,select,textarea')))return
+ if(!state&&result.staff)page=5
  state=result
  fav.clear()
  for(const id of result.favorites)fav.add(id)
@@ -558,7 +560,7 @@ function admission(id){
 function applyShop(){
  if(requiresProfile()){begin(4);return}
  const m=ownShop()
- modalForm(m?'Corriger ma fiche':'Mon commerce','<p>Validation manuelle avant publication. Pour ce pilote, saisis des données fictives.</p>'+field('Enseigne','name',40,m?.name||'')+select('Commune','city',cities,m?.city||0)+field('Quartier et repère de retrait','area',50,m?.area||'')+'<label class="tick"><input required type="checkbox">Je peux décrire les produits, leur conservation et les allergènes du jour.</label>','Demander la validation',f=>request({op:m?'revise':'apply',name:f.name.trim(),area:f.area.trim(),city:+f.city},'Dossier transmis.'))
+ modalForm(m?'Corriger ma fiche':'Mon commerce','<p>Validation manuelle avant publication. Pour ce pilote, saisis des données fictives.</p>'+field('Enseigne','name',40,m?.name||'')+select('Commune','city',cities,m?.city??profile?.city??0)+field('Quartier et repère de retrait','area',50,m?.area||'')+'<label class="tick"><input required type="checkbox">Je peux décrire les produits, leur conservation et les allergènes du jour.</label>','Demander la validation',f=>request({op:m?'revise':'apply',name:f.name.trim(),area:f.area.trim(),city:+f.city},'Dossier transmis.'))
 }
 function club(n){
  return '<div class="club"><span>Babi Club · Démo</span><b>'+n+' point'+(n===1?'':'s')+'</b><div class="marks">'+Array.from({length:5},(_,i)=>'<i class="'+(i<(n%5|| (n?5:0))?'earned':'')+'">'+(i<(n%5||(n?5:0))?'✓':i+1)+'</i>').join('')+'</div><small>'+((n&&n%5===0)?'Palier atteint !':(5-n%5)+' point(s) avant le prochain palier.')+' Un point par panier reçu, sans valeur monétaire.</small></div>'
@@ -741,14 +743,22 @@ function sessionHeaders(){
 }
 const abiTime=t=>new Date(t).toLocaleString('fr-FR',{timeZone:'Africa/Abidjan',dateStyle:'short',timeStyle:'short'})
 function teamPanel(){
- if(!cloud)return box('<h3>Équipe · V7.2</h3><small>La gestion des accès est réservée au pilote privé. Aucun compte réel sur cette démo.</small>')
+ if(!cloud)return box('<h3>Équipe · V7.3</h3><small>La gestion des accès est réservée au pilote privé. Aucun compte réel sur cette démo.</small>')
  const pending=state.team.filter(m=>m.request&&!m.approved).length
  return box('<h3>Mon équipe</h3>'+tag('Fondateur · Paris')+'<p>'+state.team.length+' / 2 collaborateurs · Abidjan</p>'+(pending?'<p class="alert">'+pending+' demande(s) à vérifier</p>':'')+action('Gérer mon équipe','go(6)')+link('Journal des actions','showLog()'))
+}
+function teamTimes(t){
+ const paris=new Date(t).toLocaleString('fr-FR',{timeZone:'Europe/Paris',dateStyle:'short',timeStyle:'short'})
+ return abiTime(t)+' à Abidjan · '+paris+' à Paris'
+}
+function setupTeam(){
+ modalForm('Paris et Abidjan','<p>Utilise deux adresses ChatGPT distinctes. Les droits ne prennent effet qu’après autorisation de la session.</p>'+['field','ops'].map(k=>'<label class="field">'+titles[k]+'<input type="email" name="'+k+'" autocomplete="off" autocapitalize="off" required maxlength="150"></label><small>'+presets[k].map(p=>teamLabels[p]).join(' · ')+'</small>').join('')+'<p class="alert">Aucune invitation automatique. L’accès visiteur au pilote doit aussi être accordé.</p>','Enregistrer les deux membres',f=>request({op:'setupTeam',field:f.field,ops:f.ops},'Deux membres enregistrés.'))
 }
 function teamHome(){
  if(!state.admin||!cloud)return go(0)
  extra.innerHTML=link('‹ Administration','go(5)')+box('<h2>Mon équipe</h2>'+tag('Fondateur · Accès complet')+'<p>Tu gardes la main sur les finances, les accès et les suspensions de commerces.</p><small>Utilise l’adresse du compte personnel de chaque collaborateur. L’accès au site privé doit être accordé séparément. Aucun e-mail envoyé.</small>')+
- state.team.map(m=>box(tag(titles[m.role])+'<h3 style="overflow-wrap:anywhere">'+esc(m.email)+'</h3><small>'+m.rights.map(p=>teamLabels[p]).join(' · ')+'</small><p>'+(m.request?(m.approved?'Session active':'Validation demandée')+' jusqu’au '+abiTime(m.until)+' à Abidjan':'Aucune session active')+'</p>'+
+ (!state.team.length?box('<h3>Préparer les deux accès</h3><p>Un responsable terrain et une responsable opérations. Les finances restent réservées au fondateur.</p>'+action('Configurer mon équipe','setupTeam()')):'')+
+ state.team.map(m=>box(tag(titles[m.role])+'<h3 style="overflow-wrap:anywhere">'+esc(m.email)+'</h3><small>'+m.rights.map(p=>teamLabels[p]).join(' · ')+'</small><p>'+(m.request?(m.approved?'Session active':'Validation demandée')+' jusqu’au '+teamTimes(m.until):m.lastApproval?'Dernière validation · '+teamTimes(m.lastApproval):'Première connexion en attente')+'</p>'+
  (m.request?(!m.approved?action('Vérifier le code','checkSession('+m.id+')'):'')+link(m.approved?'Fermer la session':'Refuser la demande','endSession('+m.id+')'):'')+link('Modifier les droits','editMember('+m.id+')')+link('Retirer les accès','removeMember('+m.id+')'))).join('')+
  (state.team.length<2?box('<h3>Ajouter un collaborateur</h3>'+action('Responsable terrain','editMember(0,0)')+link('Responsable opérations','editMember(0,1)')):'')+box(link('Journal des actions','showLog()')+link('Actualiser','request()')+'<small>Pour chaque connexion, vérifie le code avec la personne par téléphone. Une session dure 8 h maximum.</small>')
 }
@@ -774,6 +784,7 @@ function showLog(){
 function staffHome(){
  const m=state.staff
  if(!m.active){
+  if(m.elsewhere){extra.innerHTML=box('<h2>Équipe · '+titles[m.role]+'</h2><p>Une demande ou une session existe sur un autre appareil. Ferme-la depuis cet appareil ou demande au fondateur de la fermer.</p>'+link('Actualiser','request()'));return}
   extra.innerHTML=box('<h2>Équipe · '+titles[m.role]+'</h2>'+(m.code?'<p>Communique ce code au fondateur par téléphone.</p><h2>'+m.code+'</h2><small>Expire le '+abiTime(m.until)+' à Abidjan.</small>'+link('Actualiser','request()')+link('Annuler la demande','request({op:&quot;logoutStaff&quot;})'):action('Demander une session','request({op:&quot;access&quot;})')))
   return
  }
@@ -839,7 +850,7 @@ function exportSales(){
  const a=document.createElement('a');a.href=url;a.download='BabiPanier-test-'+dayAt()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000)
 }
 function rules(){
- show('<div class="body">'+tag('V7.2 · Document de travail')+'<h2>Règles du pilote</h2><p>BabiPanier teste la réservation de paniers anti-gaspi à Abidjan. Les prix et les paiements sont fictifs. Aucun déplacement ni envoi de produit.</p><h3>Réservations</h3><p>Une réservation réduit le stock de test. Tu peux annuler avant le retrait ou le départ de la livraison. Signale un souci depuis Mes paniers. Les points et les reçus n’ont aucune valeur marchande.</p><h3>Commerçants</h3><p>La validation concerne la fiche de test. Elle ne certifie pas la qualité des produits. Utilise des informations fictives et des photos de produits que tu es autorisé à partager.</p><h3>Données</h3><p>'+(cloud?'Le pilote privé associe ton identifiant de connexion à ton pseudo, ta commune, ton parcours, tes favoris et tes commandes. Les photos sont stockées séparément. Le fondateur voit les dossiers, les commandes et les réclamations.':'La démo publique conserve les données de test dans ce navigateur uniquement. Les rôles y sont simulés.')+'</p><p>La position utilisée pour le tri reste sur ton appareil. Ouvrir une carte externe ou WhatsApp quitte le pilote. Aucun numéro de téléphone, mot de passe ou code de paiement n’est demandé.</p><p>Tu peux supprimer ton profil depuis Compte. Les commandes et dossiers de test restent enregistrés. La durée de conservation et les conditions commerciales doivent être définies avant ouverture publique.</p>'+action('Compris','dialog.close()')+'</div>')
+ show('<div class="body">'+tag('V7.3 · Document de travail')+'<h2>Règles du pilote</h2><p>BabiPanier teste la réservation de paniers anti-gaspi à Abidjan. Les prix et les paiements sont fictifs. Aucun déplacement ni envoi de produit.</p><h3>Réservations</h3><p>Une réservation réduit le stock de test. Tu peux annuler avant le retrait ou le départ de la livraison. Signale un souci depuis Mes paniers. Les points et les reçus n’ont aucune valeur marchande.</p><h3>Commerçants</h3><p>La validation concerne la fiche de test. Elle ne certifie pas la qualité des produits. Utilise des informations fictives et des photos de produits que tu es autorisé à partager.</p><h3>Données</h3><p>'+(cloud?'Le pilote privé associe ton identifiant de connexion à ton pseudo, ta commune, ton parcours, tes favoris et tes commandes. Les photos sont stockées séparément. Le fondateur voit les dossiers, les commandes et les réclamations.':'La démo publique conserve les données de test dans ce navigateur uniquement. Les rôles y sont simulés.')+'</p><p>La position utilisée pour le tri reste sur ton appareil. Ouvrir une carte externe ou WhatsApp quitte le pilote. Aucun numéro de téléphone, mot de passe ou code de paiement n’est demandé.</p><p>Tu peux supprimer ton profil depuis Compte. Les commandes et dossiers de test restent enregistrés. La durée de conservation et les conditions commerciales doivent être définies avant ouverture publique.</p>'+action('Compris','dialog.close()')+'</div>')
 }
 function installHelp(){
  show('<div class="body"><h2>Installer BabiPanier</h2><p><b>Sur iPhone</b></p><p>Ouvre ce lien dans Safari. Dans Partager, choisis « Sur l’écran d’accueil », puis « Ajouter ». Active l’ouverture comme app web si Safari le propose.</p><p><b>Sur Android</b></p><p>Dans le menu du navigateur, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil » si disponible.</p><small>Une connexion reste nécessaire pour consulter le stock du pilote privé.</small>'+action('Compris','dialog.close()')+'</div>')
@@ -855,7 +866,7 @@ function begin(dest){
 }
 function requiresProfile(){return cloud&&person==='self'&&!state.founder&&!profile}
 function launchPanel(){
- return box('<h3>Préparation du lancement</h3><small>Pilote V7.2 · '+(cloud?'Accès privé':'Simulation locale')+'</small><p>Profils enregistrés dans le pilote · '+(state.enrolled??'—')+'</p><p>Commerces validés · '+state.shops.filter(s=>s.status==='ok').length+'</p><p>Offres partenaires disponibles · '+data.filter(a=>a.sid&&a.visible&&a.left).length+'</p><p>Commandes terminées · '+state.all.filter(o=>o.status==='picked').length+'</p><p class="alert">Comptes distincts sur invitation via ChatGPT. SMS, encaissements et reversements réels désactivés.</p>'+link('Exporter le suivi CSV','exportSales()')+link('Règles du pilote','rules()'))
+ return box('<h3>Préparation du lancement</h3><small>Pilote V7.3 · '+(cloud?'Accès privé':'Simulation locale')+'</small><p>Profils enregistrés dans le pilote · '+(state.enrolled??'—')+'</p><p>Commerces validés · '+state.shops.filter(s=>s.status==='ok').length+'</p><p>Offres partenaires disponibles · '+data.filter(a=>a.sid&&a.visible&&a.left).length+'</p><p>Commandes terminées · '+state.all.filter(o=>o.status==='picked').length+'</p><p class="alert">Comptes distincts sur invitation via ChatGPT. SMS, encaissements et reversements réels désactivés.</p>'+link('Exporter le suivi CSV','exportSales()')+link('Règles du pilote','rules()'))
 }
 
 function account(){
@@ -870,8 +881,9 @@ function account(){
 function myCity(){go(0);$('#city').value=cities[profile.city];render()}
 function askDelete(){show('<div class="body"><h2>Supprimer ton profil ?</h2>Ton pseudo, ta commune et ton parcours seront effacés. Tes commandes de test et ton commerce seront conservés.'+action('Supprimer le profil','dialog.close();changeProfile(null)')+'</div>')}
 async function clientAPI(value){
- const response=await fetch(endpoint('client'),value===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value||{remove:true})})
- if(!response.ok)throw Error()
+ const response=await fetch(endpoint('client'),value===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(value||{remove:true}),version:profile?.version??null})})
+ if(response.status===409){await initProfile();throw Error('Profil modifié sur un autre appareil. Vérifie la dernière version avant de réessayer.')}
+ if(!response.ok)throw Error('Enregistrement impossible. Réessaie.')
  return response.json()
 }
 async function changeProfile(value){
@@ -881,13 +893,13 @@ async function changeProfile(value){
  else{profile=value;save('user'+person,value)}
  if(value&&page===3&&(afterProfile!==null||(creating&&value.journey==='merchant'))){
  const dest=afterProfile===0||resumeBasket!==null?0:value.journey==='merchant'?4:0;const basket=resumeBasket;afterProfile=resumeBasket=null;go(dest)
- if(basket!==null)checkout(basket);else toast('Profil créé. Bienvenue !')
+ if(basket!==null)checkout(basket);else if(dest===4&&!ownShop())applyShop();else toast('Profil créé. Bienvenue !')
  return}
  if(page===3){account();$('#saved').textContent=value?'Profil enregistré.':'Profil supprimé.'}
- }catch{if($('#saved'))$('#saved').textContent='Enregistrement impossible. Réessaie.'}
+ }catch(e){if($('#saved'))$('#saved').textContent=e.message;else toast(e.message)}
 }
 async function initProfile(){
- try{profile=await clientAPI();ready=true;if(state&&(page===0||page===3))render()}
+ try{profile=await clientAPI();ready=true;cloudError=false;if(state&&(page===0||page===3))render()}
  catch{ready=true;cloudError=true;if(page===3)account()}
 }
 let cloudError=false
@@ -901,7 +913,7 @@ function shortcuts(i){
  render()
 }
 function render(){
- if(!state)return;$('#enroll').hidden=!(ready&&!cloudError&&requiresProfile());switcher();$('#bar').hidden=page<2;$('#filterBtn').textContent='Filtres'+((budget||when||onlyStock)?' •':'');$('nav').hidden=page>=4;
+ if(!state)return;$('#enroll').hidden=!(ready&&!cloudError&&requiresProfile()&&!state.staff);switcher();$('#bar').hidden=page<2;$('#filterBtn').textContent='Filtres'+((budget||when||onlyStock)?' •':'');$('nav').hidden=page>=4;
 $('nav').innerHTML=['Explorer','Favoris','Paniers','Compte'].map((s,i)=>'<button aria-current="'+((page===4?3:page)===i)+'" onclick="go('+i+')">'+[icon('M3 10L12 3L21 10V21H15V14H9V21H3Z'),heart,icon('M4 5H20L18 21H6ZM9 9V5A3 3 0 0 1 15 5V9'),icon('M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7M4 21A8 7 0 0 1 20 21Z')][i]+s+'</button>').join('');
 $('#browse').hidden=$('#city').hidden=page!==0;
 $('#sort').hidden=$('#heading').hidden=page>=2

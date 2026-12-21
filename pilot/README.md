@@ -105,3 +105,11 @@ Déploiement sur un environnement de test privé uniquement :
 
 Aucun SMS ni paiement réel. L’inscription publique, l’activation des
 collaborateurs et la validation sur les téléphones sont hors de ce brouillon.
+
+## V7.3 — Équipe Paris et Abidjan
+
+Appliquer en plus la migration 0003_profile_version.sql. Le profil dispose d’une version à renvoyer lors de sa modification ou suppression. Un conflit renvoie 409 et le client recharge les informations enregistrées.
+
+Le site reste privé. En plus de l’accès visiteur nominatif dans Sites, le serveur exige une adresse autorisée par PILOT_ENROLLMENT_EMAILS pour les testeurs ou un membre enregistré explicitement par le fondateur pour l’équipe. Garder les adresses de l’équipe hors de la liste des testeurs si une révocation doit couper tout accès applicatif. Retirer également les droits de visite dans Sites lors d’un départ.
+
+Depuis Admin → Gérer mon équipe, le fondateur peut enregistrer ensemble les deux adresses distinctes lorsque la liste est vide. Aucune invitation automatique. L’onglet Équipe s’ouvre pour ces membres, qui demandent ensuite une session. Le fondateur contrôle le code par téléphone avant validation. Les alertes sont internes à l’application. Une adresse enregistrée ne donne aucune autorisation financière. Les essais réalisés sous Node 24 utilisent des identités fictives. Vérifier les comptes et les appareils réels avant d’élargir le pilote.

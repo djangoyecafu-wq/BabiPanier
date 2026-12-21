@@ -183,6 +183,13 @@ async function staffContext(s,req,uid,email,admin){
 }
 function staffChange(s,b,uid,admin,ctx,ownerEmail){
  const {member,hash,can}=ctx
+ if(b.op==='setupTeam'){
+  check(admin&&!s.team?.length,'Des collaborateurs sont déjà enregistrés.')
+  for(const [role,email,rights] of [['field',b.field,['shops','offers','orders']],['ops',b.ops,['orders','support','offers']]]){
+   staffChange(s,{op:'member',email,rights,role},uid,admin,ctx,ownerEmail)
+  }
+  return
+ }
  if(b.op==='access'){
   check(member&&hash)
   check(!member.session||member.session.until<=Date.now(),'Une session existe déjà. Demande au fondateur de la fermer.')
@@ -204,7 +211,7 @@ function staffChange(s,b,uid,admin,ctx,ownerEmail){
    check(['field','ops'].includes(b.role)&&Array.isArray(b.rights)&&b.rights.length&&b.rights.every(p=>grants.includes(p)),'Choisis au moins un droit.')
    if(b.id===undefined){
     const address=typeof b.email==='string'?b.email.trim().toLowerCase():''
-    check(address.length<=150&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)&&address!==ownerEmail&&!s.team.some(x=>x.email===address),'Adresse invalide, déjà utilisée ou réservée au fondateur.')
+    check(address.length<=150&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)&&address!==ownerEmail?.trim().toLowerCase()&&!s.team.some(x=>x.email===address),'Adresse invalide, déjà utilisée ou réservée au fondateur.')
     check(s.team.length<2,'Deux collaborateurs maximum dans le pilote.')
     m={id:s.next++,email:address}
     s.team.push(m)
@@ -222,6 +229,7 @@ function staffChange(s,b,uid,admin,ctx,ownerEmail){
     else{
      check(!m.session.approved&&m.session.until>Date.now()&&b.code===m.session.hash.slice(0,6).toUpperCase(),'Code incorrect ou demande expirée.')
      m.uid=m.session.uid
+     m.lastApproval=Date.now()
      m.session.approved=true
      m.session.until=Date.now()+8*3600000
     }
@@ -264,12 +272,12 @@ function staffView(s,uid,admin,ctx){
  const v=view(s,uid,admin)
  const {member,own,active,can}=ctx
  if(admin){
-  v.team=(s.team||[]).map(({id,email,role,rights,session})=>({id,email,role,rights,...(session?.until>Date.now()?{until:session.until,request:session.request,approved:session.approved}:{})}))
+  v.team=(s.team||[]).map(({id,email,role,rights,session,lastApproval})=>({id,email,role,rights,lastApproval,...(session?.until>Date.now()?{until:session.until,request:session.request,approved:session.approved}:{})}))
   v.history=s.history||[]
  }
  if(member){
   const session=member.session
-  v.staff={role:member.role,active:!!active,rights:active?member.rights:[],until:own?session.until:0,code:own&&!active?session.hash.slice(0,6).toUpperCase():''}
+  v.staff={elsewhere:!own&&!!session&&session.until>Date.now(),role:member.role,active:!!active,rights:active?member.rights:[],until:own?session.until:0,code:own&&!active?session.hash.slice(0,6).toUpperCase():''}
  }
  if(!admin){
   if(!v.shops.some(m=>m.mine&&m.status==='ok'))delete v.fee
@@ -321,7 +329,12 @@ export default {
   if(!uid||!email)return new Response(null,{status:401,headers})
   const founder=email===env.PILOT_OWNER?.trim().toLowerCase()
   const invited=(env.PILOT_ENROLLMENT_EMAILS||'').split(',').some(entry=>entry.trim().toLowerCase()===email)
-  if(!founder&&!invited)return new Response('Ce compte n’est pas autorisé dans le pilote.',{status:403,headers})
+  if(!founder&&!invited){
+   // Admission nominative de l’équipe, en plus du contrôle d’accès privé du site.
+   const roster=await env.DB.prepare('SELECT rev,payload FROM pilot WHERE id=1').first()
+   const named=roster&&(JSON.parse(roster.payload).team||[]).some(m=>m.email===email&&(!m.uid||m.uid===uid))
+   if(!named)return new Response('Ce compte n’est pas autorisé dans le pilote.',{status:403,headers})
+  }
   if(url.pathname==='/') return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
   const role=url.searchParams.get('as')||'self'
   if(role!=='self'&&(!founder||!['buyer','seller'].includes(role)))return new Response(null,{status:403,headers})
@@ -375,20 +388,23 @@ export default {
   if(url.pathname!=='/api/client')return new Response(null,{status:404})
   if(!owner)return new Response(null,{status:401,headers})
   const json=x=>Response.json(x,{headers})
-  if(req.method==='GET')return json(await env.DB.prepare('SELECT nickname, city, journey FROM clients WHERE owner=?').bind(owner).first())
+  const current=await env.DB.prepare('SELECT nickname,city,journey,version FROM clients WHERE owner=?').bind(owner).first()
+  if(req.method==='GET')return json(current)
   if(req.method!=='POST'||req.headers.get('origin')!==url.origin||req.headers.get('content-type')!=='application/json')return new Response(null,{status:403,headers})
   const body=await readBody(req,4096)
+  const conflict=()=>Response.json({error:'Compte modifié sur un autre appareil.'},{status:409,headers})
   if(body?.remove===true){
-    await env.DB.prepare('DELETE FROM clients WHERE owner=?').bind(owner).run()
-    return json(null)
+    if(!current||body.version!==current.version)return conflict()
+    const deleted=await env.DB.prepare('DELETE FROM clients WHERE owner=? AND version IS ?').bind(owner,current.version).run()
+    return deleted.meta.changes?json(null):conflict()
   }
   if(body?.acceptPilot!==true||typeof body?.nickname!=='string'||!body.nickname.trim()||body.nickname.length>32||!Number.isInteger(body.city)||body.city<0||body.city>9)return new Response(null,{status:400,headers})
   if(!['customer','merchant'].includes(body.journey))return new Response(null,{status:400,headers})
-  const profile={nickname:body.nickname.trim(),city:String(body.city),journey:body.journey}
-  await env.DB.prepare(`INSERT INTO clients(owner,nickname,city,journey,accepted_at) VALUES(?,?,?,?,?)
-    ON CONFLICT(owner) DO UPDATE SET nickname=excluded.nickname,city=excluded.city,journey=excluded.journey,
-    accepted_at=COALESCE(clients.accepted_at,excluded.accepted_at)`).bind(
-    owner,profile.nickname,profile.city,profile.journey,new Date().toISOString()).run()
-  return json(profile)
+  if((body.version??null)!==(current?.version??null))return conflict()
+  const profile={nickname:body.nickname.trim(),city:String(body.city),journey:body.journey,version:crypto.randomUUID()}
+  const args=[profile.nickname,profile.city,profile.journey,new Date().toISOString(),profile.version,owner]
+  const written=current?await env.DB.prepare('UPDATE clients SET nickname=?,city=?,journey=?,accepted_at=COALESCE(accepted_at,?),version=? WHERE owner=? AND version IS ?').bind(...args,current.version).run()
+   :await env.DB.prepare('INSERT INTO clients(nickname,city,journey,accepted_at,version,owner) VALUES(?,?,?,?,?,?) ON CONFLICT(owner) DO NOTHING').bind(...args).run()
+  return written.meta.changes?json(profile):conflict()
  }
 }
