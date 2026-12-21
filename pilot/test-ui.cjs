@@ -1,7 +1,7 @@
 const vm=require('vm'),assert=require('assert'),html=require('fs').readFileSync('index.html','utf8'),storage=new Map()
-function load(){
+function load(location){
 const elements={},document={querySelector:s=>elements[s]??={style:{},options:[{},{},{},{}],insertAdjacentHTML(){},value:'',add(){},showModal(){this.open=true},close(){this.open=false}}}
-const ctx=vm.createContext({document,crypto,setTimeout,clearTimeout,Option:class{},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},scrollTo(){}})
+const ctx=vm.createContext({location,document,crypto,setTimeout,clearTimeout,Option:class{},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},scrollTo(){}})
 vm.runInContext(html.split('<script>')[1].split('</script>')[0],ctx)
 return s=>vm.runInContext(s,ctx)
 }
@@ -72,3 +72,8 @@ assert(run("!onHold({issue:'Test',resolved:true})&&onHold({issue:'Test',resolved
 run('sessionLost()')
 assert(run("state===null&&data.length===0&&$('main').innerHTML.includes('Se reconnecter')"))
 console.log('V7.1 · reçus livraison, attente de reversement et déconnexion OK')
+const demo=load({hash:'#demo'})
+assert(demo("showcase&&!state&&$('nav').hidden&&$('main').innerHTML.includes('Proposer deux paniers')"))
+demo('present(1,4)')
+assert(demo("$('main').innerHTML.includes('Un panier récupéré')&&!state"))
+console.log('V8.2 · présentation autonome OK')

@@ -108,9 +108,10 @@ dialog{max-height:88dvh}.body{padding:20px 20px max(24px,env(safe-area-inset-bot
 #heading{font-size:clamp(16px,4.7vw,22px)}#sort{max-width:36vw}#extras .sheet{margin-bottom:15px}
 @media(max-width:390px){.controls{gap:4px}.tools button{padding:0 5px;font-size:11px}#switch button{padding:0 5px;font-size:12px}.shortcuts{flex-wrap:wrap}.info .row{flex-wrap:wrap}}
 @media(prefers-reduced-motion:no-preference){button:active{transform:scale(.98)}dialog[open]{animation:enter .2s ease-out}@keyframes enter{from{opacity:.5;translate:0 10px}}}
+.demo82{min-height:180px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;color:white;background-size:cover;background-position:center;padding:22px;border-radius:20px 20px 0 0}.demo82 strong{font-size:15px;color:#ffbe7e;letter-spacing:0}.demo82 b{font-size:24px;line-height:1.15}.demo82+.body{overflow-wrap:anywhere}
 </style></head><body>
 <header><strong id="brand">Babi<span>Panier</span></strong><select id="city" aria-label="Commune"><option value="">Tout Abidjan</option></select></header>
-<div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · V8.1 · ESSAI</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button> <button id="enroll" hidden onclick="getStarted()">Créer mon profil</button></section>
+<div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · V8.2 · ESSAI</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button> <button id="enroll" hidden onclick="getStarted()">Créer mon profil</button></section>
 <label id="search"><input id="q" type="search" placeholder="Panier, commerce, commune…" aria-label="Rechercher"></label><div class="shortcuts"><button id="near" onclick="locate()">Autour de moi</button><button class="mini" onclick="cityMap()">Carte</button><button id="filterBtn" class="mini" onclick="filters()">Filtres</button><button class="mini" aria-label="Actualiser" onclick="request(null,'Catalogue actualisé')">↻</button></div><div role="status" id="notice"></div><div id="cats"></div></div>
 <div class="row"><h2 id="heading" aria-live="polite"></h2><select id="sort" aria-label="Trier"><option>Suggestions</option><option>Prix croissant</option><option>Retrait tôt</option><option disabled>Distance</option></select></div>
 <div id="shortlist"></div><div id="extras"></div><div id="list"></div></main><footer><button class="link" onclick="getStarted()">Premiers pas</button><button class="link" onclick="installHelp()">Installer</button><button class="link" onclick="rules()">Confidentialité</button><br>Offres de test · Visuels IA ou commerçants<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
@@ -332,7 +333,7 @@ function forecast(id){
  const example=id===undefined
  const target=example?{sid:-1,k:1,name:'Viennoiseries',h:18,p:1500}:getOffer(id)
  const rows=example?[4,6,3,7,5,4,6].map((taken,i)=>({...target,taken,qty:7,day:dayAt(-7*(i+1))})):forecastRows()
- show('<div class="body">'+tag(example?'Exemple fictif · V8.1':'Historique du pilote')+'<h2>Combien en proposer ?</h2><b>'+target.name+'</b><p>Estimation des paniers récupérés pour un prochain créneau à Abidjan.</p><form id="predict">'+slotInput(target.h)+'</form><div id="prediction" aria-live="polite"></div><details><summary>Comment estimer la demande ?</summary><p>Le modèle privilégie les ventes du même commerce et de la même catégorie, avec un horaire, un jour de semaine, un prix et un nom proches. Il compare jusqu’à 7 créneaux terminés, encore ouverts dans l’historique. Seuls les retraits et livraisons terminés comptent.</p><p>Un stock épuisé peut masquer une demande plus forte. Vérifie les invendus du jour. Aucune publication automatique.</p></details></div>')
+ show('<div class="body">'+tag(example?'Exemple fictif · V8.2':'Historique du pilote')+'<h2>Combien en proposer ?</h2><b>'+target.name+'</b><p>Estimation des paniers récupérés pour un prochain créneau à Abidjan.</p><form id="predict">'+slotInput(target.h)+'</form><div id="prediction" aria-live="polite"></div><details><summary>Comment estimer la demande ?</summary><p>Le modèle privilégie les ventes du même commerce et de la même catégorie, avec un horaire, un jour de semaine, un prix et un nom proches. Il compare jusqu’à 7 créneaux terminés, encore ouverts dans l’historique. Seuls les retraits et livraisons terminés comptent.</p><p>Un stock épuisé peut masquer une demande plus forte. Vérifie les invendus du jour. Aucune publication automatique.</p></details></div>')
  const update=()=>{
   const form=$('#predict').elements
   const day=form?.day.value||dayAt(1),h=form?8+Number(form.hour.value):target.h
@@ -367,19 +368,49 @@ function alertsForm(){
 }
 function stopAlerts(e){e.preventDefault();save('alerts'+person,null);dialog.close();updateCount();toast('Alertes désactivées.')}
 const stages=['À contacter','Contact établi','Essai planifié','Essai terminé','Sans suite']
+const outcomes=['À préciser','Souhaite un essai','À recontacter','Ne souhaite pas participer']
+const barriers=['Aucun signalé','Prix proposé','Horaire de retrait','Stock incertain','Temps disponible','Paiement','Autre difficulté']
+const demos=[['Pain et viennoiseries',4500,1500,0],['Poulet braisé et attiéké',6000,2500,1],['Fruits de saison',5000,2000,2]]
+const showcase=!cloud&&typeof location!=='undefined'&&location.hash==='#demo'
+function showExample(content){
+ if(!showcase)return show(content)
+ $('main').innerHTML='<div class="sheet" style="max-width:510px;margin:auto">'+content+'</div>'
+ scrollTo(0,0)
+}
+function present(i=0,step=0){
+ const [name,old,price,img]=demos[i]
+ const steps=[
+ ['Proposer deux paniers','Le commerce choisit la quantité, le prix et une heure de retrait. Ici, le retrait est prévu entre 18 h et 19 h à Abidjan.',2,'Réserver un panier'],
+ ['Une réservation','Un panier est mis de côté. Le second reste disponible pour un autre client.',1,'Tester une annulation'],
+ ['Stock rétabli','Le panier annulé redevient disponible. Le commerçant peut proposer à nouveau les deux paniers.',2,'Réserver à nouveau'],
+ ['Au comptoir','Le client présente son code de retrait. Pour cet exemple, le commerçant vérifie le code fictif DÉMO.',1,'Simuler la remise'],
+ ['Un panier récupéré','La remise est terminée. Un panier reste disponible. Quel créneau fonctionnerait dans votre commerce ?',1,'Recommencer']]
+ const [title,copy,left,next]=steps[step]
+ showExample('<div class="demo82" style="background-image:linear-gradient(0deg,#002b22dd,transparent 90%),var(--p'+img+')"><strong>BabiPanier</strong><b>'+name+'</b></div><div class="body">'+tag('Exemple fictif · '+(step+1)+' / 5')+'<h2>'+title+'</h2><p>'+copy+'</p><div class="stub"><div class="row"><b>'+money(price)+'</b><del>'+money(old)+'</del></div><p>Économie par panier · '+money(old-price)+'</p><b>'+left+' sur 2 disponibles</b></div>'+action(next,'present('+i+','+((step+1)%5)+')')+'<small>Simulation isolée. Aucun débit, aucun retrait, aucun changement de stock réel.</small>'+(step===0?demos.map((d,j)=>j===i?'':link(d[0],'present('+j+',0)')).join('<br>'):'')+(showcase?link('Retour au début','present()'):link('Fermer la démonstration','dialog.close()'))+'</div>')
+}
+function preparation(){
+ show('<div class="body"><h2>Préparer le lancement</h2><h3>Formalités en Côte d’Ivoire</h3><p>Confirmer la forme juridique avec le CEPICI et demander la liste des pièces adaptées, notamment si les démarches sont faites depuis Paris.</p><a href="https://www.cepici.gouv.ci/" rel="noopener noreferrer" target="_blank">Consulter le CEPICI</a><h3>Demande à Wave Business</h3><p>Bonjour, nous préparons BabiPanier, un service de réservation de paniers anti-gaspillage à Abidjan. Plusieurs commerces indépendants vendront leurs produits. Pourriez-vous confirmer si ce modèle est accepté en Côte d’Ivoire, qui doit encaisser chaque commande et comment gérer commissions, reversements et remboursements ? Quels documents, tarifs et moyens de test proposez-vous pour Checkout ?</p><a href="https://www.wave.com/fr/business/" target="_blank" rel="noopener noreferrer">Ouvrir Wave Business</a><p class="alert">Aucune demande envoyée. Ne saisis aucune clé dans le pilote.</p></div>')
+}
+function visitSummary(rows){
+ const interested=rows.filter(x=>x.outcome===1)
+ const complete=rows.filter(x=>x.stage===3).length
+ const counts=barriers.map((name,i)=>[name,rows.filter(x=>x.barrier===i).length]).slice(1).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])
+ return '<div class="stats"><div><b>'+interested.length+'</b>Essais souhaités</div><div><b>'+complete+'</b>Essais terminés</div></div>'+(counts.length?'<details><summary>Difficultés signalées</summary>'+counts.map(([name,n])=>'<p class="row">'+name+'<b>'+n+'</b></p>').join('')+'</details>':'')
+}
+
 function visitsPanel(){
  if(!state.visits)return ''
  const rows=[...state.visits].sort((a,b)=>(a.date||'z').localeCompare(b.date||'z'))
  const due=rows.filter(x=>x.date&&x.date<=dayAt()).length
- return box('<h2>Prospection</h2><p>'+rows.length+' enseigne(s) · '+due+' à suivre aujourd’hui ou en retard</p>'+action('Ajouter un commerce à suivre','visitForm()')+link('Présentation à un commerçant','pitch()')+
- rows.map(x=>'<hr>'+tag(stages[x.stage])+'<br><b>'+esc(x.name)+'</b><small>'+cities[x.city]+(x.date?' · '+(x.date<dayAt()?'En retard · ':'Prochain contact · ')+dayLabel(x.date):'')+'</small>'+link('Mettre à jour','visitForm('+x.id+')')).join(''))
+ return box('<h2>Prospection</h2>'+action('Montrer la démo en 5 étapes','present()')+visitSummary(rows)+'<p>'+rows.length+' enseigne(s) · '+due+' à suivre aujourd’hui ou en retard</p>'+action('Ajouter un commerce à suivre','visitForm()')+link('Présentation à un commerçant','pitch()')+(state.admin?link('Démarches et message Wave','preparation()'):'')+
+ rows.map(x=>'<hr>'+tag(stages[x.stage])+'<br><b>'+esc(x.name)+'</b><small>'+cities[x.city]+(x.date?' · '+(x.date<dayAt()?'En retard · ':'Prochain contact · ')+dayLabel(x.date):'')+'</small><small>'+outcomes[x.outcome||0]+(x.barrier?' · '+barriers[x.barrier]:'')+'</small>'+link('Mettre à jour','visitForm('+x.id+')')).join(''))
 }
 function visitForm(id){
  const x=state.visits.find(x=>x.id===id)
- modalForm('Suivi terrain','<small>Enseigne uniquement. Aucun nom de particulier, numéro ou e-mail. Cette fiche ne crée pas de compte.</small>'+field('Enseigne et agence','name',60,x?.name||'')+select('Commune','city',cities,x?.city??0)+select('Avancement','stage',stages,x?.stage??0)+'<label class="field" id="visitDate">Prochain contact<input type="date" name="date" min="'+dayAt()+'" max="'+dayAt(365)+'" value="'+(x?.date>=dayAt()?x.date:dayAt())+'"></label>','Enregistrer',f=>request({op:'visit',id,name:f.name,city:+f.city,stage:+f.stage,date:f.date},'Suivi enregistré.'))
+ modalForm('Suivi terrain','<small>Enseigne uniquement. Aucun nom de particulier, numéro ou e-mail. Cette fiche ne crée pas de compte.</small>'+field('Enseigne et agence','name',60,x?.name||'')+select('Commune','city',cities,x?.city??0)+select('Avancement','stage',stages,x?.stage??0)+select('Avis du commerce','outcome',outcomes,x?.outcome??0)+select('Difficulté principale','barrier',barriers,x?.barrier??0)+'<label class="field" id="visitDate">Prochain contact<input type="date" name="date" min="'+dayAt()+'" max="'+dayAt(365)+'" value="'+(x?.date>=dayAt()?x.date:dayAt())+'"></label>','Enregistrer',f=>request({op:'visit',id,name:f.name,city:+f.city,stage:+f.stage,date:f.date,outcome:+f.outcome,barrier:+f.barrier},'Suivi enregistré.'))
  const form=$('#entry')
  if(form.elements){
-  form.onchange=()=>{const done=+form.elements.stage.value>=3;$('#visitDate').hidden=done;form.elements.date.disabled=done;form.elements.date.required=!done}
+  form.onchange=()=>{const refused=+form.elements.outcome.value===3;if(refused)form.elements.stage.value='4';const done=+form.elements.stage.value>=3;$('#visitDate').hidden=done;form.elements.date.disabled=done;form.elements.date.required=!done}
   form.onchange()
  }
 }
@@ -801,7 +832,7 @@ function sessionHeaders(){
 }
 const abiTime=t=>new Date(t).toLocaleString('fr-FR',{timeZone:'Africa/Abidjan',dateStyle:'short',timeStyle:'short'})
 function teamPanel(){
- if(!cloud)return box('<h3>Équipe · V8.1</h3><small>La gestion des accès est réservée au pilote privé. Aucun compte réel sur cette démo.</small>')
+ if(!cloud)return box('<h3>Équipe · V8.2</h3><small>La gestion des accès est réservée au pilote privé. Aucun compte réel sur cette démo.</small>')
  const pending=state.team.filter(m=>m.request&&!m.approved).length
  return box('<h3>Mon équipe</h3>'+tag('Fondateur · Paris')+'<p>'+state.team.length+' / 2 collaborateurs · Abidjan</p>'+(pending?'<p class="alert">'+pending+' demande(s) à vérifier</p>':'')+action('Gérer mon équipe','go(6)')+link('Journal des actions','showLog()'))
 }
@@ -908,7 +939,7 @@ function exportSales(){
  const a=document.createElement('a');a.href=url;a.download='BabiPanier-test-'+dayAt()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000)
 }
 function rules(){
- show('<div class="body">'+tag('V8.1 · Document de travail')+'<h2>Règles du pilote</h2><p>BabiPanier teste la réservation de paniers anti-gaspi à Abidjan. Les prix et les paiements sont fictifs. Aucun déplacement ni envoi de produit.</p><h3>Réservations</h3><p>Une réservation réduit le stock de test. Tu peux annuler avant le retrait ou le départ de la livraison. Signale un souci depuis Mes paniers. Les points et les reçus n’ont aucune valeur marchande.</p><h3>Commerçants</h3><p>La validation concerne la fiche de test. Elle ne certifie pas la qualité des produits. Utilise des informations fictives et des photos de produits que tu es autorisé à partager.</p><h3>Données</h3><p>'+(cloud?'Le pilote privé associe ton identifiant de connexion à ton pseudo, ta commune, ton parcours, tes favoris et tes commandes. Les photos sont stockées séparément. Le fondateur voit les dossiers, les commandes et les réclamations.':'La démo publique conserve les données de test dans ce navigateur uniquement. Les rôles y sont simulés.')+'</p><p>La position utilisée pour le tri reste sur ton appareil. Ouvrir une carte externe ou WhatsApp quitte le pilote. Aucun numéro de téléphone, mot de passe ou code de paiement n’est demandé.</p><p>Tu peux supprimer ton profil depuis Compte. Les commandes et dossiers de test restent enregistrés. La durée de conservation et les conditions commerciales doivent être définies avant ouverture publique.</p>'+action('Compris','dialog.close()')+'</div>')
+ show('<div class="body">'+tag('V8.2 · Document de travail')+'<h2>Règles du pilote</h2><p>BabiPanier teste la réservation de paniers anti-gaspi à Abidjan. Les prix et les paiements sont fictifs. Aucun déplacement ni envoi de produit.</p><h3>Réservations</h3><p>Une réservation réduit le stock de test. Tu peux annuler avant le retrait ou le départ de la livraison. Signale un souci depuis Mes paniers. Les points et les reçus n’ont aucune valeur marchande.</p><h3>Commerçants</h3><p>La validation concerne la fiche de test. Elle ne certifie pas la qualité des produits. Utilise des informations fictives et des photos de produits que tu es autorisé à partager.</p><h3>Données</h3><p>'+(cloud?'Le pilote privé associe ton identifiant de connexion à ton pseudo, ta commune, ton parcours, tes favoris et tes commandes. Les photos sont stockées séparément. Le fondateur voit les dossiers, les commandes et les réclamations.':'La démo publique conserve les données de test dans ce navigateur uniquement. Les rôles y sont simulés.')+'</p><p>La position utilisée pour le tri reste sur ton appareil. Ouvrir une carte externe ou WhatsApp quitte le pilote. Aucun numéro de téléphone, mot de passe ou code de paiement n’est demandé.</p><p>Tu peux supprimer ton profil depuis Compte. Les commandes et dossiers de test restent enregistrés. La durée de conservation et les conditions commerciales doivent être définies avant ouverture publique.</p>'+action('Compris','dialog.close()')+'</div>')
 }
 function installHelp(){
  show('<div class="body"><h2>Installer BabiPanier</h2><p><b>Sur iPhone</b></p><p>Ouvre ce lien dans Safari. Dans Partager, choisis « Sur l’écran d’accueil », puis « Ajouter ». Active l’ouverture comme app web si Safari le propose.</p><p><b>Sur Android</b></p><p>Dans le menu du navigateur, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil » si disponible.</p><small>Une connexion reste nécessaire pour consulter le stock du pilote privé.</small>'+action('Compris','dialog.close()')+'</div>')
@@ -924,7 +955,7 @@ function begin(dest){
 }
 function requiresProfile(){return cloud&&person==='self'&&!state.founder&&!profile}
 function launchPanel(){
- return box('<h3>Préparation du lancement</h3><small>Pilote V8.1 · '+(cloud?'Accès privé':'Simulation locale')+'</small><p>Profils enregistrés dans le pilote · '+(state.enrolled??'—')+'</p><p>Commerces validés · '+state.shops.filter(s=>s.status==='ok').length+'</p><p>Offres partenaires disponibles · '+data.filter(a=>a.sid&&a.visible&&a.left).length+'</p><p>Commandes terminées · '+state.all.filter(o=>o.status==='picked').length+'</p><p class="alert">Comptes distincts sur invitation via ChatGPT. SMS, encaissements et reversements réels désactivés.</p>'+link('Exporter le suivi CSV','exportSales()')+link('Règles du pilote','rules()'))
+ return box('<h3>Préparation du lancement</h3><small>Pilote V8.2 · '+(cloud?'Accès privé':'Simulation locale')+'</small><p>Profils enregistrés dans le pilote · '+(state.enrolled??'—')+'</p><p>Commerces validés · '+state.shops.filter(s=>s.status==='ok').length+'</p><p>Offres partenaires disponibles · '+data.filter(a=>a.sid&&a.visible&&a.left).length+'</p><p>Commandes terminées · '+state.all.filter(o=>o.status==='picked').length+'</p><p class="alert">Comptes distincts sur invitation via ChatGPT. SMS, encaissements et reversements réels désactivés.</p>'+link('Exporter le suivi CSV','exportSales()')+link('Règles du pilote','rules()'))
 }
 
 function account(){
@@ -989,8 +1020,13 @@ $('#heading').textContent=['Paniers à sauver','Mes favoris','Mes simulations'][
 $('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'+pic(a)+'<span class="info"><b>'+a.name+'</b>'+meta(a)+'<small>'+(a.left===1?'<span class="smallstock">Dernier panier</span>':a.left?a.left+' disponibles':'Complet')+(a.stars?' · ★ '+a.stars+'/5':'')+'</small><span class="saving">Économie · '+money(a.old-a.p)+'</span><span class="row"><span class="price">'+money(a.p)+' <del>'+money(a.old)+'</del></span><span class="pill">'+(state.own.some(o=>o.aid===a.id&&o.status==='waiting')?'Suivre':a.left?'Voir le panier':'Complet')+'</span></span></span></button><button class="heart" aria-label="Favori '+a.name+'" aria-pressed="'+fav.has(a.id)+'" onclick="toggle(fav,'+a.id+')">'+heart+'</button></article>').join('')||'<div><p>'+['Aucun panier pour ces critères.','Touche le cœur d’un panier pour le retrouver ici.','Aucune réservation simulée.'][page]+'</p><button class="action" onclick="clearFilters()">Voir tous les paniers</button></div>';
 }
 $('#q').oninput=$('#city').onchange=$('#sort').onchange=render
-request();if(cloud)initProfile()
-if(typeof window!=='undefined'){
+if(showcase){
+ for(const selector of ['.controls','#bar','#city','nav','footer'])$(selector).hidden=true
+ present()
+}else{
+ request();if(cloud)initProfile()
+}
+if(!showcase&&typeof window!=='undefined'){
  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{$('#warning').textContent='Installation indisponible. Le site reste accessible dans ton navigateur.'})
  window.addEventListener('offline',()=>toast('Hors connexion. Vérifie tes paniers avant de réessayer.'))
  window.addEventListener('online',refresh)

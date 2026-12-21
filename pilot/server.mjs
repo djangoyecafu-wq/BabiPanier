@@ -197,6 +197,9 @@ function staffChange(s,b,uid,admin,ctx,ownerEmail){
   check(admin||can('shops'))
   const name=typeof b.name==='string'?b.name.trim().replace(/\s+/g,' '):''
   check(name&&name.length<=60&&Number.isInteger(b.city)&&cities[b.city]&&Number.isInteger(b.stage)&&b.stage>=0&&b.stage<=4,'Vérifie la fiche du commerce.')
+  const outcome=b.outcome??0,barrier=b.barrier??0
+  check(Number.isInteger(outcome)&&outcome>=0&&outcome<=3&&Number.isInteger(barrier)&&barrier>=0&&barrier<=6,'Bilan invalide.')
+  check(outcome!==3||b.stage===4,'Un refus clôt le suivi.')
   const date=b.stage<3?b.date:''
   if(b.stage<3)check(typeof date==='string'&&/^\d{4}-\d\d-\d\d$/.test(date)&&date>=dayAt()&&date<=dayAt(365)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date,'Choisis une date valide dans les 365 prochains jours.')
   s.visits??=[]
@@ -204,7 +207,7 @@ function staffChange(s,b,uid,admin,ctx,ownerEmail){
   check(b.id===undefined||old)
   check(!s.visits.some(x=>x!==old&&x.city===b.city&&x.name.toLowerCase()===name.toLowerCase()),'Cette enseigne figure déjà dans cette commune.')
   const row=old||{id:s.next++}
-  Object.assign(row,{name,city:b.city,stage:b.stage,date})
+  Object.assign(row,{name,city:b.city,stage:b.stage,date,outcome,barrier})
   if(!old)s.visits.push(row)
   record(s,admin?'Fondateur':member.email,'visit',row.id)
   return

@@ -132,3 +132,9 @@ Si les chiffres divergent, arrêter la répétition et conserver les référence
 Dans Admin, Prospection permet au fondateur et aux membres disposant du droit de vérification des commerces de suivre une enseigne par commune. Indiquer uniquement le nom commercial et l’agence. Aucun renseignement personnel. La cloche affiche les relances à échéance lors de la consultation de l’application. Aucun envoi automatique. Le bouton de présentation ouvre un texte pour les visites. Une fiche de prospection ne donne aucun accès et ne valide aucun commerce.
 
 Chaque nouvelle répétition crée un bilan dans Admin. Les commandes antérieures restent dans les totaux généraux. Le rattachement se fait à la réservation. Après la fin de la séance, un retrait, une annulation ou une réclamation met à jour son bilan.
+
+## V8.2 — Kit terrain
+
+Sur la démo statique, ajouter #demo à l’adresse de prévisualisation pour ouvrir uniquement la présentation locale. Les trois parcours sont indépendants des commandes et du stock. Le lien ne donne aucun droit sur le pilote privé.
+
+Dans le pilote privé, Admin → Prospection propose la démonstration, un message pour Wave et un bilan par enseigne. L’équipe autorisée à vérifier les commerces peut également enregistrer les résultats de visite. Un refus clôt la fiche et enlève la relance. Aucun envoi automatique.
