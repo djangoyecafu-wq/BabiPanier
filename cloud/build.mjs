@@ -26,6 +26,11 @@ src=src.slice(0,src.indexOf('  // These headers'))+`
   if(!account)return new Response('Connexion Cloudflare Access requise.',{status:401,headers})
   const {uid,email}=account
   const founder=email===env.PILOT_OWNER?.trim().toLowerCase()
+  if(founder&&url.pathname==='/'&&req.method==='GET'){
+   try{await initialize(env.DB)}catch{
+    return new Response('Base de test indisponible ou incomplète. Vérifie la liaison DB.',{status:503,headers})
+   }
+  }
   if(url.searchParams.has('as')&&url.searchParams.get('as')!=='self')return new Response(null,{status:403,headers})
 `+src.slice(src.indexOf("  if(url.pathname==='/')"))
 src=src.replace('offers:seed.map(a=>({...a,sid:0,qty:4,open:true}))','offers:[],hideExamples:true')
@@ -33,4 +38,4 @@ src=src.replace('offers:seed.map(a=>({...a,sid:0,qty:4,open:true}))','offers:[],
 assert(src.includes('offers:[],hideExamples:true')&&!src.includes('oai-authenticated')&&src.includes('await identity(req,env)'))
 src=withPhotos(src)
 mkdirSync('cloud/out',{recursive:true})
-write('cloud/out/worker.mjs',"import {identity} from '../access.mjs'\n"+src+'const html='+JSON.stringify(html)+';\n')
+write('cloud/out/worker.mjs',"import {initialize} from '../bootstrap.mjs'\nimport {identity} from '../access.mjs'\n"+src+'const html='+JSON.stringify(html)+';\n')

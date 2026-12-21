@@ -3,8 +3,8 @@
 Depuis la racine, Node 24, exécuter `node cloud/test.mjs`. Le test utilise SQLite, des identités de test signées localement et des photos binaires de test en base. Il ne contacte aucun service. Le Worker est généré dans cloud/out. L’ancien pilote reste inchangé.
 
 ## Déploiement strictement séparé
-- Créer une base D1 vide babipanier-recette. Les petites photos JPEG sont enregistrées dans la même base. Aucun compartiment R2 requis pour cette version. Ne jamais utiliser les données du pilote. Remplacer le champ database_id dans la configuration de recette.
-- Depuis cloud, appliquer les cinq migrations 0000 à 0004 de ../pilot avec Wrangler D1. Vérifier la liste avant application. Exclure staging/schema.sql.
+- La liaison DB cible babipanier-recette. Utiliser uniquement cette base de test dédiée. Les photos JPEG sont enregistrées dans D1.
+- Ouvrir la racine du Worker avec le compte fondateur vérifié avant les autres testeurs. Sur base vide, les trois tables sont créées en un lot. Une base partiellement initialisée nécessite une vérification manuelle. Ne pas rejouer les migrations 0000 à 0004 après cette initialisation automatique.
 - Publier uniquement ce Worker depuis cloud, sans route sur le domaine public existant. Configurer Access sur le nom exact du Worker avec authentification par code e-mail et liste explicite des testeurs. Aucune règle de contournement. Variables TEAM_DOMAIN (origine HTTPS cloudflareaccess.com sans barre finale), ACCESS_AUD (audience de l’application), PILOT_OWNER (adresse privée du fondateur, secret Workers). En l’absence de signature valide, la page et les API refusent les requêtes. Le rôle fondateur dépend de l’adresse vérifiée et configurée.
 - Vérifier le refus hors liste, la déconnexion, puis le parcours de trois comptes distincts sur téléphones. Utiliser uniquement des données de test. Vérifier les photos JPEG, les réservations concurrentes, le retrait et le retour du stock après annulation. Aucun paiement, SMS ou trajet réel.
 

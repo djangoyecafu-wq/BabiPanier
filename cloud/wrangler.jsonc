@@ -11,7 +11,7 @@
     {
       "binding": "DB",
       "database_name": "babipanier-recette",
-      "database_id": "REPLACE_WITH_STAGING_D1_ID",
+      "database_id": "846484d3-b2cc-41f6-8084-077b2ee263d7",
       "migrations_dir": "../pilot"
     }
   ]

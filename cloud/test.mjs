@@ -5,9 +5,10 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 const {default:worker}=await import('./out/worker.mjs')
 const db=new DatabaseSync(':memory:')
-for(const f of ['0000_clients','0001_pilot','0002_enrollment','0003_profile_version','0004_offer_photos'])db.exec(readFileSync('pilot/'+f+'.sql','utf8'))
+const reference=new DatabaseSync(':memory:')
+for(const f of ['0000_clients','0001_pilot','0002_enrollment','0003_profile_version','0004_offer_photos'])reference.exec(readFileSync('pilot/'+f+'.sql','utf8'))
 const env={TEAM_DOMAIN:'https://test.cloudflareaccess.com',ACCESS_AUD:'test',PILOT_OWNER:'boss@example.org',
- DB:{prepare(sql){const stmt=db.prepare(sql);return {first:()=>stmt.get()??null,bind:(...args)=>({run:()=>({meta:stmt.run(...args.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x))}),first:()=>stmt.get(...args)??null})}}}}
+ DB:{prepare(sql){const stmt=db.prepare(sql);return {run:()=>({meta:stmt.run()}),first:()=>stmt.get()??null,bind:(...args)=>({run:()=>({meta:stmt.run(...args.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x))}),first:()=>stmt.get(...args)??null})}}}}
 env.DB.batch=stmts=>{
  db.exec('BEGIN')
  try{
@@ -40,6 +41,17 @@ const act=async(t,params,status=200)=>{
  assert.equal(r.status,status,data.error)
  return data
 }
+const tables=d=>d.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map(row=>row.name)
+assert.equal((await call('', '/')).status,401)
+await call(one,'/')
+assert.deepEqual(tables(db),[])
+assert.equal((await call(boss,'/')).status,200)
+assert.deepEqual(tables(db),tables(reference))
+for(const table of tables(db)){
+ const columns=d=>d.prepare('PRAGMA table_info('+table+')').all()
+ assert.deepEqual(columns(db),columns(reference))
+}
+console.log('Initialisation D1 réservée au fondateur, schéma conforme aux cinq migrations')
 const html=await (await call(one,'/')).text()
 assert(html.includes('V12 · TEST PRIVÉ'))
 const storage=new Map()
@@ -100,3 +112,7 @@ assert.equal((await call(shop,'/api/pilot',{...nextPhoto,name:'Pain C',rev:befor
 assert.equal((await state(shop)).rev,before.rev)
 assert.equal((await state(one)).offers.length,2)
 console.log('Photos D1 · accès, collision et annulation de publication en cas de panne OK')
+
+assert.equal((await call(boss,'/')).status,200)
+assert.equal((await state(one)).offers.length,2)
+console.log('Réouverture sans perte de données OK')
