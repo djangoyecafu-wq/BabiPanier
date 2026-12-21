@@ -1,6 +1,6 @@
 const vm=require('vm'),assert=require('assert'),html=require('fs').readFileSync('index.html','utf8'),storage=new Map()
 function load(){
-const elements={},document={querySelector:s=>elements[s]??={options:[{},{},{},{}],insertAdjacentHTML(){},value:'',add(){},showModal(){this.open=true},close(){this.open=false}}}
+const elements={},document={querySelector:s=>elements[s]??={style:{},options:[{},{},{},{}],insertAdjacentHTML(){},value:'',add(){},showModal(){this.open=true},close(){this.open=false}}}
 const ctx=vm.createContext({document,crypto,setTimeout,clearTimeout,Option:class{},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},scrollTo(){}})
 vm.runInContext(html.split('<script>')[1].split('</script>')[0],ctx)
 return s=>vm.runInContext(s,ctx)
@@ -18,3 +18,17 @@ assert(run("extra.innerHTML.includes('Administration')"))
 run("request({op:'apply',name:'Test',area:'Z',city:1});go(5);review(100,'ok');go(4);publish()")
 assert(run("dialog.innerHTML.includes('Publier un panier')"))
 console.log('UI OK')
+run("go(0);budget=1000;render()");count(4)
+run("when=1;render()");count(1)
+run('clearFilters()');count(12)
+run('detail(0)')
+assert(run("dialog.innerHTML.includes('Allergènes')"))
+run("checkout(0)")
+assert(run("dialog.innerHTML.includes('Total')"))
+run('cityMap(1)')
+assert(run("dialog.innerHTML.includes('openstreetmap.org')"))
+assert(run("club(5).includes('Palier atteint')"))
+console.log('Filtres, détail, carte et fidélité OK')
+
+assert.equal(run("(dialog.innerHTML.match(/onclick=\"cityMap/g)||[]).length"),10)
+run('zone(0)');count(3)

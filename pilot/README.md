@@ -11,3 +11,9 @@ Depuis la racine avec Node 24, les tests sont disponibles via `node pilot/test.m
 Configurer la liaison R2 BUCKET pour les photos. Le mode privé utilise l’identité Sites. Seul le fondateur peut utiliser les deux profils de test via le sélecteur. Les profils de test ne constituent pas une ouverture des inscriptions publiques. L’identité de connexion par SMS reste à intégrer. La démo statique est intégralement locale.
 
 Les favoris sont désormais propres à chaque identité. Les anciens favoris locaux V3 ne sont pas importés. Les notifications internes se rafraîchissent toutes les 20 secondes en consultation hors formulaire. Le partage WhatsApp prépare un texte sans code de retrait. Aucun SMS ou message WhatsApp n’est envoyé automatiquement.
+
+## Pilote 4.1
+
+Les nouvelles offres doivent comporter une date dans les sept prochains jours, un créneau encore ouvert, les allergènes déclarés et une consigne de conservation. Le serveur raisonne en UTC, correspondant à Abidjan. Les exemples et anciennes offres sans date restent des exemples sans expiration. L’échéance ferme les nouvelles réservations. Les retraits déjà réservés restent traitables par le commerçant. La remise en vente réutilise la photo et exige une confirmation.
+
+Le plan schématique fonctionne sans requête externe. Un lien permet d’ouvrir OpenStreetMap sur un repère indicatif de commune. Les points du club sont calculés sur les retraits sans avantage monétaire. Les simulations économiques restent locales et ne changent pas le taux enregistré.

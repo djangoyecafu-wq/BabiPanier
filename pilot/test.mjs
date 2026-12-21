@@ -29,7 +29,7 @@ const m=await ask('pro',{op:'apply',name:'A',area:'B',city:0})
 let review={op:'review',id:m.shops[0].id,status:'ok'}
 await ask('pro',review,400)
 await ask('admin',review)
-const p=await ask('pro',{op:'publish',name:'Croissant',desc:'Démo',k:1,p:1000,old:3000,h:18,img:0,qty:1})
+const p=await ask('pro',{op:'publish',day:new Date(Date.now()+86400000).toISOString().slice(0,10),allergy:'Blé',storage:'Au frais',name:'Croissant',desc:'Démo',k:1,p:1000,old:3000,h:18,img:0,qty:1})
 const id=p.offers[0].id
 const reserve={op:'reserve',id,method:1}
 const [a]=await Promise.all([ask('a',reserve),ask('b',reserve,409)])
@@ -73,7 +73,7 @@ assert(!applicant.admin)
 const permit={op:'review',id:applicant.shops[0].id,status:'ok'}
 await trial('seller',permit,400)
 await trial('self',permit)
-const offer={op:'publish',name:'Test',desc:'Démo',k:1,p:1000,old:3000,h:18,img:0,qty:2}
+const offer={op:'publish',day:new Date(Date.now()+86400000).toISOString().slice(0,10),allergy:'Blé',storage:'Au frais',name:'Test',desc:'Démo',k:1,p:1000,old:3000,h:18,img:0,qty:2}
 await trial('seller',{...offer,photo:'data:text/html;base64,YnA='},400)
 const fake=Buffer.concat([Buffer.from([255,216,255]),Buffer.alloc(100),Buffer.from([255,217])])
 const created=await trial('seller',{...offer,photo:'data:image/jpeg;base64,'+fake.toString('base64')})
@@ -99,3 +99,29 @@ assert.equal((await trial('buyer')).own[0].status,'picked')
 await trial('buyer',{nickname:'Awa',city:1},200,'admin','client')
 assert.equal(await trial('seller',null,200,'admin','client'),null)
 console.log('Profils séparés, droits, photos, favoris et commande V4 OK')
+const tomorrow=offer.day
+await trial('seller',{...offer,day:'2020-01-01'},400)
+await trial('seller',{...offer,allergy:' '},400)
+await trial('seller',{...offer,storage:''},400)
+await trial('seller',offer,400)
+await trial('seller',{op:'stock',id:aid,qty:0},400)
+await trial('buyer',{op:'stock',id:aid,qty:5},400)
+assert.equal((await trial('seller',{op:'stock',id:aid,qty:5})).offers[0].left,4)
+const relist={op:'relist',id:aid,day:tomorrow,h:19,qty:2,confirm:true}
+await trial('seller',{...relist,confirm:false},400)
+await trial('buyer',{op:'hold',id:aid,reason:'Test'},400)
+await trial('self',{op:'hold',id:aid,reason:'Test'})
+await trial('seller',relist,400)
+await trial('buyer',{op:'reserve',id:aid,method:1},400)
+await trial('self',{op:'release',id:aid})
+const fresh=(await trial('seller',relist)).offers[0]
+assert.equal(fresh.left,2)
+assert.equal(fresh.allergy,'Blé')
+assert.equal(fresh.photo,created.offers[0].photo)
+await trial('seller',relist,400)
+const clock=Date.now
+Date.now=()=>Date.parse(tomorrow+'T20:00:00Z')
+assert(!(await trial('buyer')).offers.find(a=>a.id===fresh.id))
+await trial('buyer',{op:'reserve',id:fresh.id,method:1},400)
+Date.now=clock
+console.log('V4.1 · dates, fiches, contrôle, stock et remise en vente OK')
