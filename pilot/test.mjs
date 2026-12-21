@@ -125,3 +125,34 @@ assert(!(await trial('buyer')).offers.find(a=>a.id===fresh.id))
 await trial('buyer',{op:'reserve',id:fresh.id,method:1},400)
 Date.now=clock
 console.log('V4.1 · dates, fiches, contrôle, stock et remise en vente OK')
+const send={op:'reserve',id:fresh.id,method:1,express:true,zone:2,spot:1,count:2,charge:0}
+await trial('buyer',{...send,count:3},400)
+await trial('buyer',{...send,zone:99},400)
+const firstRun=await trial('buyer',send)
+const parcel=firstRun.own[0]
+assert.equal(parcel.charge,1000)
+assert.equal(parcel.amount,2000)
+assert.equal(parcel.code,null)
+assert.equal(parcel.fee,300)
+assert.equal(firstRun.offers[0].left,0)
+assert.equal((await trial('seller')).pro[0].spot,undefined)
+await trial('seller',{op:'stock',id:fresh.id,qty:1},400)
+await trial('seller',{op:'pickup',id:parcel.id,code:'00000000'},400)
+assert.equal((await trial('buyer',{op:'cancel',id:parcel.id})).offers[0].left,2)
+const again=(await trial('buyer',{...send,zone:0})).own[0]
+assert.equal(again.charge,1500)
+const step={op:'advance',id:again.id,step:0}
+await trial('buyer',step,400)
+await trial('seller',{...step,step:1},400)
+await trial('seller',step)
+const travelling=(await trial('buyer',{...step,step:1})).own[0]
+assert(travelling.code)
+await trial('buyer',{op:'cancel',id:again.id},400)
+const deliver={...step,step:2,code:travelling.code}
+await trial('seller',deliver,400)
+assert((await trial('buyer',{...deliver,code:'INVALID'})).error)
+const finished=(await trial('buyer',deliver)).own[0]
+assert.equal(finished.step,3)
+assert.equal(finished.status,'picked')
+await trial('buyer',deliver,400)
+console.log('Babi Express OK')

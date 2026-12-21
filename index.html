@@ -89,9 +89,10 @@ dialog{max-height:88dvh}.body{padding:20px 20px max(24px,env(safe-area-inset-bot
 .plan button[aria-pressed=true]{color:white;background:#07553e;border-color:#07553e}.plan button[aria-pressed=true] b{color:#633108;background:#ffc382}
 @media(max-width:415px){.plan{height:375px}.plan button{font-size:11px;padding:0 5px}}
 @media(max-width:360px){.plan{height:auto;display:grid;grid-template-columns:1fr 1fr;padding:6px;gap:6px}.plan button{position:static;transform:none}}
+.dispatch{border:0;margin:16px 0;padding:0;min-width:0}.dispatch legend{font-weight:700}.dispatch label{margin:8px 0;padding:12px;gap:8px;border-radius:14px;cursor:pointer}.dispatch label:has(input:checked){background:#eff8ed;border-color:#117350}.dispatch input{width:18px;min-height:18px;accent-color:#076447;flex-shrink:0}.dispatch span{font-size:14px;flex:1;font-weight:700}.dispatch small,.dispatch em{font-size:12px;margin:2px 0;font-weight:500}.dispatch em{color:#96501b;font-weight:700;text-align:right;max-width:85px}.delivery{padding:14px;border:1px solid #f4e0c3;background:#fff9ef;border-radius:16px;margin:12px 0}.delivery b{color:#92400c;font-size:16px}.track{display:flex;padding:0;list-style:none}.track li{flex:1;text-align:center;font-size:11px;color:#68685e;border-top:4px solid #dcded4;padding:8px 2px}.track li.reached{color:#07553e;border-color:#16825b;font-weight:700}#basketForm .field select{font-size:16px}
 </style>
 <header><strong id="brand">Babi<span>Panier</span></strong><select id="city" aria-label="Commune"><option value="">Tout Abidjan</option></select></header>
-<div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · PILOTE 4.1</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button></section>
+<div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · PILOTE 4.2</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button></section>
 <label id="search"><input id="q" type="search" placeholder="Panier, commerce, commune…" aria-label="Rechercher"></label><div class="shortcuts"><button id="near" onclick="locate()">Autour de moi</button><button class="mini" onclick="cityMap()">Carte</button><button id="filterBtn" class="mini" onclick="filters()">Filtres</button><button class="mini" aria-label="Actualiser" onclick="request(null,'Catalogue actualisé')">↻</button></div><div role="status" id="notice"></div><div id="cats"></div></div>
 <div class="row"><h2 id="heading" aria-live="polite"></h2><select id="sort" aria-label="Trier"><option>Suggestions</option><option>Prix croissant</option><option>Retrait tôt</option><option disabled>Distance</option></select></div>
 <div id="extras"></div><div id="list"></div></main><footer>Offres fictives · Visuels IA ou commerçants<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
@@ -133,7 +134,9 @@ function validateSlot(day,h){
 function initial(){
  return {next:100,shops:[],offers:seed.map(a=>({...a,sid:0,qty:4,open:true})),sales:[],fee:15}
 }
-function available(s,a){return a.qty-s.sales.filter(o=>o.aid===a.id&&o.status!=='cancelled').length}
+function units(orders){return orders.reduce((n,o)=>n+(o.count||1),0)}
+function shipping(a,zone){return a.city===cities[zone]?1000:1500}
+function available(s,a){return a.qty-units(s.sales.filter(o=>o.aid===a.id&&o.status!=='cancelled'))}
 function check(ok,msg='Action non autorisée.'){if(!ok)throw new Error(msg)}
 function change(s,b,user,admin){
  const shop=s.shops.find(x=>x.owner===user)
@@ -160,7 +163,7 @@ function change(s,b,user,admin){
   s.offers.unshift({...a,id:s.next++,open:true,day:b.day,h:b.h,qty:b.qty});break}
  case 'stock':{
   check(a&&a.sid&&!a.blocked&&owns(a)&&active(a)&&!slotClosed(a)&&num(b.qty,0,99),'Stock indisponible.')
-  const taken=s.sales.filter(x=>x.aid===a.id&&x.status!=='cancelled').length
+  const taken=a.qty-available(s,a)
   check(b.qty>=taken,'Tu as déjà '+taken+' panier(s) réservé(s) ou retiré(s).')
   a.qty=b.qty;break}
  case 'revise':{
@@ -187,13 +190,28 @@ function change(s,b,user,admin){
   s.offers.unshift({day:b.day,allergy:b.allergy.trim(),storage:b.storage.trim(),id:s.next++,sid:shop.id,name:b.name,desc:b.desc,shop:shop.name,area:shop.area,city:cities[shop.city],p:b.p,old:b.old,qty:b.qty,img:b.img,k:b.k,h:b.h,open:true});break
  case 'pause':check(a&&owns(a)&&active(a));a.open=!a.open;break
  case 'fee':check(admin&&num(b.fee,0,30),'Choisis un taux entre 0 et 30 %.');s.fee=b.fee;break
- case 'reserve':
-  check(a&&!a.blocked&&!slotClosed(a)&&a.open&&active(a)&&available(s,a)>0,'Panier indisponible. Actualise le catalogue.')
+ case 'reserve':{
+  const count=b.count??1,express=b.express===true
+  check(a&&!a.blocked&&!slotClosed(a)&&a.open&&active(a)&&num(count,1,5)&&available(s,a)>=count,'Quantité indisponible. Actualise le catalogue.')
   check(num(b.method,0,4)&&!s.sales.some(x=>x.client===user&&x.aid===a.id&&x.status==='waiting'),'Déjà réservé.')
-  s.sales.unshift({id:s.next++,aid:a.id,sid:a.sid,client:user,method:b.method,code:crypto.randomUUID().slice(0,8).toUpperCase(),amount:a.p,fee:Math.round(a.p*s.fee/100),status:'waiting',time:Date.now(),attempts:0});break
- case 'cancel':check(o&&o.status==='waiting'&&(o.client===user||owns(o)||admin));o.status='cancelled';break
+  if(express)check(num(b.zone,0,cities.length-1)&&num(b.spot,0,2),'Sélectionne un point de livraison fictif.')
+  const charge=express?shipping(a,b.zone):0
+  const amount=count*a.p
+  s.sales.unshift({id:s.next++,aid:a.id,sid:a.sid,client:user,method:b.method,count,express,charge,...(express?{zone:b.zone,spot:b.spot,step:0}:{}),code:crypto.randomUUID().slice(0,8).toUpperCase(),amount,fee:Math.round(a.p*s.fee/100)*count,status:'waiting',time:Date.now(),attempts:0});break}
+ case 'advance':{
+  check(o?.express&&o.status==='waiting'&&o.step===b.step&&active(o)&&!s.offers.find(x=>x.id===o.aid)?.blocked,'Étape indisponible.')
+  if(o.step===0)check(owns(o)||admin||(!o.sid&&o.client===user))
+  else if(o.step===1)check(owns(o)||admin||o.client===user)
+  else if(o.step===2){
+   check(o.client===user||admin)
+   check(o.attempts<5,'Code bloqué. Signale un souci.')
+   if(o.code!==b.code){o.attempts++;return 'Code de réception incorrect.'}
+   o.status='picked'
+  }else throw Error('Déjà livré.')
+  o.step++;break}
+ case 'cancel':check(o&&o.status==='waiting'&&!(o.express&&o.step>=2)&&(o.client===user||owns(o)||admin),'Annulation impossible après le départ.');o.status='cancelled';break
  case 'pickup':
-  check(o&&owns(o)&&active(o)&&!s.offers.find(x=>x.id===o.aid)?.blocked&&o.status==='waiting','Retrait indisponible.')
+  check(o&&!o.express&&owns(o)&&active(o)&&!s.offers.find(x=>x.id===o.aid)?.blocked&&o.status==='waiting','Retrait indisponible.')
   check(o.attempts<5,'Trop d’essais. Annule puis renouvelle la réservation.')
   if(o.code!==b.code){o.attempts++;return 'Code incorrect. Il reste '+(5-o.attempts)+' essai(s).'}
   o.status='picked';break
@@ -207,14 +225,14 @@ function view(s,user,admin){
  const shop=s.shops.find(x=>x.owner===user)
  const own=s.sales.filter(x=>x.client===user)
  const pro=x=>x.sid===0?admin:x.sid===shop?.id
- const clean=({code,client,attempts,...x})=>x
+ const clean=({code,client,attempts,spot,...x})=>x
  return {admin,favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
  offers:s.offers.map(x=>{
  const visible=!x.blocked&&!slotClosed(x)&&x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
  const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
  return {...x,blocked:(admin||pro(x))?x.blocked:!!x.blocked,expired:slotClosed(x),visible,left:available(s,x),stars:rated.length?(rated.reduce((t,o)=>t+o.rating,0)/rated.length).toFixed(1):null}
  }).filter(x=>admin||x.visible||pro(x)||own.some(o=>o.aid===x.id)),
- own:own.map(o=>({...clean(o),code:o.status==='waiting'?o.code:null})),
+ own:own.map(o=>({...clean(o),spot:o.spot,code:o.status==='waiting'&&(!o.express||o.step===2)?o.code:null})),
  pro:s.sales.filter(pro).map(o=>{const {issue,...row}=clean(o);return row}),
  all:admin?s.sales.map(clean):[]}
 }
@@ -235,7 +253,7 @@ function activity(){
  for(const [list,dest] of [[state.own,2],[state.pro,4],[state.all.filter(x=>x.issue),5]]){
   for(const o of list){
    const label=dest===5?'Réclamation':dest===4?'Commande':'Panier'
-   items.push({key:dest+'-'+o.id+o.status+!!o.issue+!!o.resolved,text:label+' n° '+o.id+' · '+getOffer(o.aid).name+' · '+(o.issue?(o.resolved?'Réclamation traitée':'Signalement reçu'):names[o.status]),page:dest})
+   items.push({key:dest+'-'+o.id+o.status+(o.step??'')+!!o.issue+!!o.resolved,text:label+' n° '+o.id+' · '+getOffer(o.aid).name+' · '+(o.issue?(o.resolved?'Réclamation traitée':'Signalement reçu'):orderStatus(o)),page:dest})
   }
  }
  return items
@@ -386,7 +404,7 @@ function switcher(){
 }
 function stats(){
  const done=state.own.filter(x=>x.status==='picked')
- return '<div class="stats"><div><b>'+done.length+'</b>Paniers sauvés</div><div><b>'+money(done.reduce((v,o)=>v+getOffer(o.aid).old-o.amount,0))+'</b>Économies</div></div><small>Sur les retraits de test uniquement.</small>'+club(done.length)
+ return '<div class="stats"><div><b>'+units(done)+'</b>Paniers sauvés</div><div><b>'+money(done.reduce((v,o)=>v+getOffer(o.aid).old*(o.count||1)-o.amount-(o.charge||0),0))+'</b>Économies</div></div><small>Commandes terminées · frais de livraison déduits.</small>'+club(units(done))
 }
 const dayLabel=d=>!d?'Exemple':d===dayAt()?'Aujourd’hui':d===dayAt(1)?'Demain':d.split('-').reverse().join('/')
 const period=a=>dayLabel(a.day)+' · '+a.h+' h – '+(a.h+1)+' h'
@@ -411,20 +429,62 @@ function applyShop(){
  modalForm(m?'Corriger ma fiche':'Mon commerce','<p>Validation manuelle avant publication. Pour ce pilote, saisis des données fictives.</p>'+field('Enseigne','name',40,m?.name||'')+select('Commune','city',cities,m?.city||0)+field('Quartier et repère de retrait','area',50,m?.area||'')+'<label class="tick"><input required type="checkbox">Je peux décrire les produits, leur conservation et les allergènes du jour.</label>','Demander la validation',f=>request({op:m?'revise':'apply',name:f.name.trim(),area:f.area.trim(),city:+f.city},'Dossier transmis.'))
 }
 function club(n){
- return '<div class="club"><span>Club Babi · Démo</span><b>'+n+' point'+(n===1?'':'s')+'</b><div class="marks">'+Array.from({length:5},(_,i)=>'<i class="'+(i<(n%5|| (n?5:0))?'earned':'')+'">'+(i<(n%5||(n?5:0))?'✓':i+1)+'</i>').join('')+'</div><small>'+((n&&n%5===0)?'Palier atteint !':(5-n%5)+' retrait(s) avant le prochain palier.')+' Un point par retrait simulé, sans valeur monétaire.</small></div>'
+ return '<div class="club"><span>Club Babi · Démo</span><b>'+n+' point'+(n===1?'':'s')+'</b><div class="marks">'+Array.from({length:5},(_,i)=>'<i class="'+(i<(n%5|| (n?5:0))?'earned':'')+'">'+(i<(n%5||(n?5:0))?'✓':i+1)+'</i>').join('')+'</div><small>'+((n&&n%5===0)?'Palier atteint !':(5-n%5)+' panier(s) avant le prochain palier.')+' Un point par panier reçu, sans valeur monétaire.</small></div>'
 }
 function aboutBasket(){
- show('<div class="body"><h2>Comment ça marche ?</h2><h3>1 · Choisis ton panier</h3>Le contenu surprise dépend des invendus. Vérifie le prix, les indications du commerçant et le créneau.<h3>2 · Réserve</h3>Retrouve ton code dans Paniers. En cas d’empêchement, annule pour libérer la place.<h3>3 · Présente ton code</h3>Le commerçant valide le retrait une seule fois.<p class="alert">Démonstration. Ne te déplace pas et ne paie rien.</p>'+action('Compris','dialog.close()')+'</div>')
+ show('<div class="body"><h2>Comment ça marche ?</h2><h3>1 · Choisis ton panier</h3>Le contenu surprise dépend des invendus. Vérifie le prix, les indications du commerçant et le créneau.<h3>2 · Réserve</h3>Choisis le retrait gratuit ou Babi Express. Retrouve ta commande dans Paniers. En cas d’empêchement, annule pour libérer la place.<h3>3 · Confirme la réception</h3>Présente ton code au comptoir ou suis les étapes de la livraison simulée.<p class="alert">Démonstration. Ne te déplace pas et ne paie rien.</p>'+action('Compris','dialog.close()')+'</div>')
 }
 function detail(i){
  const a=getOffer(i),o=state.own.find(o=>o.aid===i&&o.status==='waiting')
  const allergy=a.allergy?esc(a.allergy):'Non renseignés. À vérifier auprès du commerce.'
  const storage=a.storage?esc(a.storage):'Non renseignée.'
- show(pic(a)+'<div class="body"><h2>'+a.name+'</h2>'+meta(a)+'<div class="recap"><b>'+money(a.p)+'</b> au lieu de <del>'+money(a.old)+'</del><small>Tu économises '+money(a.old-a.p)+'</small></div><h3>Dans le panier surprise</h3>'+a.desc+'<small>Assortiment variable selon les invendus.</small><div class="facts"><p><strong>Allergènes</strong> '+allergy+'</p><p><strong>Conservation</strong> '+storage+'</p><small>Indications déclaratives. Une information manquante ne garantit pas l’absence d’allergènes.</small></div>'+link('Voir le commerce','shop('+i+')')+' '+link('Partager via WhatsApp','share('+i+')')+(o?action('Voir mon code','dialog.close();go(2)'):a.left&&a.visible?action('Continuer · '+money(a.p),'checkout('+i+')'):'<p>Ce panier est indisponible.</p>')+'</div>')
+ show(pic(a)+'<div class="body"><h2>'+a.name+'</h2>'+meta(a)+'<small>Retrait gratuit ou Babi Express · dès 1 000 FCFA</small><div class="recap"><b>'+money(a.p)+'</b> au lieu de <del>'+money(a.old)+'</del><small>Tu économises '+money(a.old-a.p)+'</small></div><h3>Dans le panier surprise</h3>'+a.desc+'<small>Assortiment variable selon les invendus.</small><div class="facts"><p><strong>Allergènes</strong> '+allergy+'</p><p><strong>Conservation</strong> '+storage+'</p><small>Indications déclaratives. Une information manquante ne garantit pas l’absence d’allergènes.</small></div>'+link('Voir le commerce','shop('+i+')')+' '+link('Partager via WhatsApp','share('+i+')')+(o?action('Suivre ma commande','dialog.close();go(2)'):a.left&&a.visible?action('Continuer · '+money(a.p),'checkout('+i+')'):'<p>Ce panier est indisponible.</p>')+'</div>')
 }
+const landmarks=['Portail bleu · rue des Manguiers','Entrée du marché démo','Résidence Soleil · bâtiment B']
+const progressNames=['En préparation','Prête au commerce','En chemin','Livrée']
+function orderStatus(o){return o.express&&o.status!=='cancelled'?progressNames[o.step]:names[o.status]}
 function checkout(i){
  const a=getOffer(i)
- show('<div class="body">'+link('‹ Retour au détail','detail('+i+')')+'<h2>Ma réservation</h2><b>1 × '+a.name+'</b>'+meta(a)+'<p>Retrait au comptoir · '+(a.area||areas[cities.indexOf(a.city)])+'</p>'+select('Mode de paiement simulé','mode',modes)+'<p class="alert">Test uniquement. Aucun paiement, aucun déplacement.</p><div class="recap"><b>Total · '+money(a.p)+'</b><small>Économie de '+money(a.old-a.p)+'</small></div>'+action('Confirmer la simulation','reserve('+i+')')+'</div>')
+ show('<div class="body">'+link('‹ Retour au détail','detail('+i+')')+'<h2>Ma réservation</h2><b>'+a.name+'</b><small>'+a.shop+' · '+a.city+' · '+money(a.p)+' par panier</small><form id="basketForm">'+select('Quantité','count',Array.from({length:Math.min(5,a.left)},(_,k)=>(k+1)+' panier'+(k?'s':'')))+
+ '<fieldset class="dispatch"><legend>Comment le recevoir ?</legend><label><input type="radio" name="ship" value="0" checked><span>Retrait sur place<small>'+period(a)+' · '+(a.area||areas[cities.indexOf(a.city)])+'</small></span><em>Gratuit</em></label><label><input type="radio" name="ship" value="1"><span>Babi Express<small>Livraison simulée</small></span><em id="quote">dès '+money(1000)+'</em></label></fieldset>'+
+ '<div id="destination" hidden>'+select('Commune de livraison','zone',cities,cities.indexOf(a.city))+select('Repère fictif','spot',landmarks)+'<small>Départ depuis '+a.city+' · '+period(a)+'. Aucun coursier contacté.</small></div>'+select('Paiement simulé','mode',modes)+'<div class="recap" aria-live="polite" id="bill">Total · '+money(a.p)+'</div><small>Test uniquement. Aucun paiement, aucun déplacement.</small><button class="action" type="submit">Confirmer la simulation</button></form></div>')
+ const form=$('#basketForm')
+ if(!form.elements)return
+ function readOrder(){
+  const f=new FormData(form)
+  return {count:Number(f.get('count'))+1,express:f.get('ship')==='1',zone:Number(f.get('zone')),spot:Number(f.get('spot')),method:Number(f.get('mode'))}
+ }
+ form.onchange=()=>{
+  const {count,express,zone}=readOrder()
+  const charge=express?shipping(a,zone):0,total=a.p*count+charge,saved=a.old*count-total
+  $('#destination').hidden=!express
+  $('#quote').textContent=express?money(charge):'dès '+money(1000)
+  form.elements.mode.options[0].textContent=express?'À la livraison':'Au retrait'
+  $('#bill').innerHTML='<small>'+count+' × '+money(a.p)+' · '+(express?'Livraison '+money(charge):'Retrait gratuit')+'</small><b>Total · '+money(total)+'</b><small>'+(saved>0?'Économie nette de '+money(saved):saved===0?'La livraison absorbe toute l’économie.':money(-saved)+' au-dessus du prix initial. Le retrait reste gratuit.')+'</small>'
+ }
+ form.onsubmit=e=>{e.preventDefault();reserve(i,readOrder())}
+ form.onchange()
+}
+function reserve(id,options={count:1,method:0}){request({op:'reserve',id,...options},options.express?'Babi Express · livraison simulée.':'Panier réservé pour le test.',2)}
+function advance(id,step){
+ if(step===2)return modalForm('Réception simulée','<small>Saisis le code du panier pour terminer le test de livraison.</small>'+field('Code de réception','code',8),'Confirmer la réception',f=>request({op:'advance',step,id,code:f.code.trim().toUpperCase()},'Livraison simulée terminée.'))
+ request({op:'advance',id,step},step===0?'Panier prêt.':'Départ simulé.')
+}
+function tracking(o,mode,a){
+ let html='<div class="delivery"><b>Babi Express</b> · '+cities[o.zone]+'<small>Frais simulés · '+money(o.charge)+'</small>'
+ if(mode==='client')html+='<small>'+landmarks[o.spot]+'</small>'
+ if(o.status==='cancelled')return html+'</div>'
+ html+='<ol class="track">'+['Préparation','Prête','En route','Livrée'].map((s,i)=>'<li class="'+(i<=o.step?'reached':'')+'">'+s+'</li>').join('')+'</ol>'
+ if(o.status==='waiting'){
+  if(a.blocked)html+='<small>Offre suspendue. Signale un souci.</small>'
+  else if(o.step===0)html+=mode==='client'&&o.sid?'<small>Le commerçant doit confirmer la préparation.</small>':action(mode==='client'?'Simuler la préparation':'Panier prêt','advance('+o.id+',0)')
+  else if(o.step===1)html+=action(mode==='pro'?'Simuler la remise au coursier':'Simuler le départ','advance('+o.id+',1)')
+  else if(mode==='client')html+='<div class="ticket">Code de réception · démo<b>'+o.code+'</b>À utiliser uniquement pour la simulation.</div>'+action('Simuler la réception','advance('+o.id+',2)')
+  else if(mode==='admin')html+=action('Valider avec le code','advance('+o.id+',2)')
+  else html+='<small>En attente de réception par le client.</small>'
+  if(o.step<2)html+=link('Annuler la réservation','cancel('+o.id+')')
+ }
+ return html+'</div>'
 }
 let budget=0,when=0,onlyStock=false
 function filters(){
@@ -465,12 +525,12 @@ function liveNet(){
  form.oninput()
 }
 
-function reserve(id){request({op:'reserve',id,method:+$('select[name=mode]').value},'Panier réservé pour le test.',2)}
 function cancel(id){request({op:'cancel',id},'Annulation enregistrée. Stock rétabli.')}
 function row(o,mode){
  const a=getOffer(o.aid)
- let h=tag(names[o.status]+' · N° '+o.id)+'<br><b>'+a.name+'</b>'+meta(a)+'<small>'+modes[o.method]+' · '+money(o.amount)+' · '+new Date(o.time).toLocaleDateString('fr-FR')+'</small>'
- if(o.status==='waiting'){
+ let h=tag(orderStatus(o)+' · N° '+o.id)+'<br><b>'+(o.count||1)+' × '+a.name+'</b>'+meta(a)+'<small>'+(o.express&&o.method===0?'À la livraison':modes[o.method])+' · '+money(o.amount+(o.charge||0))+' · '+new Date(o.time).toLocaleDateString('fr-FR')+'</small>'
+ if(o.express)h+=tracking(o,mode,a)
+ else if(o.status==='waiting'){
   if(mode==='client')h+='<div class="ticket">Code de retrait<b>'+o.code+'</b>À présenter au comptoir pendant le test.</div>'
   if(a.blocked)h+='<p class="alert">Offre suspendue. Retrait bloqué.</p>';else if(mode==='pro')h+=action('Vérifier le code','verify('+o.id+')')
   h+=link('Annuler la réservation','cancel('+o.id+')')
@@ -529,7 +589,7 @@ function adminPage(){
  const byCity=new Map()
  for(const o of done){const c=getOffer(o.aid).city;byCity.set(c,(byCity.get(c)||0)+o.amount)}
  const shops=state.shops.map(m=>'<hr>'+tag(names[m.status])+'<br><b>'+esc(m.name)+'</b><small>'+cities[m.city]+' · '+esc(m.area)+'</small>'+ (m.status==='ok'?link('Suspendre','review('+m.id+',&quot;paused&quot;)'):link('Valider','review('+m.id+',&quot;ok&quot;)'))+(m.status==='pending'?link('Demander une correction','admission('+m.id+')'):'')).join('')
- extra.innerHTML=box('<h2>Administration</h2><small>Bilan de test · '+done.length+' retraits</small><div class="stats"><div><b>'+money(gross)+'</b>Ventes</div><div><b>'+money(fee)+'</b>Commissions</div></div>Net commerçants · '+money(gross-fee)+'<br>'+link('Commission simulée · '+state.fee+' %','editFee()')+[...byCity].map(([c,v])=>'<small>'+c+' · '+money(v)+'</small>').join(''))+box('<h3>Pilotage</h3>'+state.shops.filter(m=>m.status==='pending').length+' dossier(s) à vérifier · '+state.all.filter(o=>o.issue&&!o.resolved).length+' réclamation(s) ouverte(s)<br>'+action('Simuler ma rentabilité','simulate()'))+box('<h3>Commerces partenaires</h3>'+(shops||'Inscris ton premier commerce dans Pro.'))+box('<details><summary>Contrôler les offres partenaires</summary>'+ (data.filter(a=>a.sid&&!a.expired).map(a=>'<hr><b>'+a.name+'</b>'+meta(a)+'<small>'+esc(a.allergy||'Allergènes non renseignés')+' · '+esc(a.storage||'Conservation non renseignée')+'</small>'+(a.blocked?link('Lever la suspension','release('+a.id+')'):link('Suspendre','moderate('+a.id+')'))).join('')||'Aucune offre partenaire.')+'</details>')+'<h3>Commandes et réclamations</h3>'+(state.all.map(o=>row(o,'admin')).join('')||box('Aucune commande.'))
+ extra.innerHTML=box('<h2>Administration</h2><small>Bilan de test · '+done.length+' commandes terminées</small><div class="stats"><div><b>'+money(gross)+'</b>Ventes</div><div><b>'+money(fee)+'</b>Commissions</div></div>Net commerçants · '+money(gross-fee)+'<small>Livraison simulée hors ventes · '+money(done.reduce((v,o)=>v+(o.charge||0),0))+'</small>'+link('Commission simulée · '+state.fee+' %','editFee()')+[...byCity].map(([c,v])=>'<small>'+c+' · '+money(v)+'</small>').join(''))+box('<h3>Pilotage</h3>'+state.shops.filter(m=>m.status==='pending').length+' dossier(s) à vérifier · '+state.all.filter(o=>o.issue&&!o.resolved).length+' réclamation(s) ouverte(s)<br>'+action('Simuler ma rentabilité','simulate()'))+box('<h3>Commerces partenaires</h3>'+(shops||'Inscris ton premier commerce dans Pro.'))+box('<details><summary>Contrôler les offres partenaires</summary>'+ (data.filter(a=>a.sid&&!a.expired).map(a=>'<hr><b>'+a.name+'</b>'+meta(a)+'<small>'+esc(a.allergy||'Allergènes non renseignés')+' · '+esc(a.storage||'Conservation non renseignée')+'</small>'+(a.blocked?link('Lever la suspension','release('+a.id+')'):link('Suspendre','moderate('+a.id+')'))).join('')||'Aucune offre partenaire.')+'</details>')+'<h3>Commandes et réclamations</h3>'+(state.all.map(o=>row(o,'admin')).join('')||box('Aucune commande.'))
 }
 
 function account(){
@@ -572,7 +632,7 @@ $('#sort').hidden=$('#heading').hidden=page>=2
 let items=data.filter(a=>a.visible).filter(a=>page?fav.has(a.id):match(a)&&(!cat||a.k===cat)&&(!$('#city').value||a.city===$('#city').value)&&norm([a.name,a.shop,a.city,a.desc,cats[a.k]].join(' ')).includes(norm($('#q').value.trim())));
 let order=$('#sort').selectedIndex;if(order===3)items.sort((a,b)=>distance(a)-distance(b));else if(order)items.sort((a,b)=>order===1?a.p-b.p:a.h-b.h);
 $('#heading').textContent=['Paniers à sauver','Mes favoris','Mes simulations'][page]+' ('+items.length+')';
-$('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'+pic(a)+'<span class="info"><b>'+a.name+'</b>'+meta(a)+'<small>'+(a.left===1?'<span class="smallstock">Dernier panier</span>':a.left?a.left+' disponibles':'Complet')+(a.stars?' · ★ '+a.stars+'/5':'')+'</small><span class="row"><span class="price">'+money(a.p)+' <del>'+money(a.old)+'</del></span><span class="pill">'+(state.own.some(o=>o.aid===a.id&&o.status==='waiting')?'Mon code':a.left?'Voir le panier':'Complet')+'</span></span></span></button><button class="heart" aria-label="Favori '+a.name+'" aria-pressed="'+fav.has(a.id)+'" onclick="toggle(fav,'+a.id+')">'+heart+'</button></article>').join('')||'<div><p>'+['Aucun panier pour ces critères.','Touche le cœur d’un panier pour le retrouver ici.','Aucune réservation simulée.'][page]+'</p><button class="action" onclick="clearFilters()">Voir tous les paniers</button></div>';
+$('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'+pic(a)+'<span class="info"><b>'+a.name+'</b>'+meta(a)+'<small>'+(a.left===1?'<span class="smallstock">Dernier panier</span>':a.left?a.left+' disponibles':'Complet')+(a.stars?' · ★ '+a.stars+'/5':'')+'</small><span class="row"><span class="price">'+money(a.p)+' <del>'+money(a.old)+'</del></span><span class="pill">'+(state.own.some(o=>o.aid===a.id&&o.status==='waiting')?'Suivre':a.left?'Voir le panier':'Complet')+'</span></span></span></button><button class="heart" aria-label="Favori '+a.name+'" aria-pressed="'+fav.has(a.id)+'" onclick="toggle(fav,'+a.id+')">'+heart+'</button></article>').join('')||'<div><p>'+['Aucun panier pour ces critères.','Touche le cœur d’un panier pour le retrouver ici.','Aucune réservation simulée.'][page]+'</p><button class="action" onclick="clearFilters()">Voir tous les paniers</button></div>';
 }
 $('#q').oninput=$('#city').onchange=$('#sort').onchange=render
 request();if(cloud)initProfile()
