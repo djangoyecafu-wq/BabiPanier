@@ -135,3 +135,13 @@ console.log('V8 · répétition privée et retour au catalogue initial OK')
 await boss("request({op:'visit',name:'Test & Co',stage:0,city:2,date:dayAt()})")
 assert(boss("activity().some(x=>x.text==='Relance · Test &amp; Co')"))
 console.log('V8.1 · bilan distinct et rappel de prospection OK')
+const snapshot=boss('JSON.stringify(state)')
+for(let i=0;i<3;i++)for(let j=0;j<5;j++){
+ boss('present('+i+','+j+')')
+ assert(boss("dialog.innerHTML.includes('"+[2,1,2,1,1][j]+" sur 2 disponibles')"))
+}
+assert.equal(boss('JSON.stringify(state)'),snapshot)
+assert(boss("visitSummary([{outcome:1,stage:2,barrier:2}]).includes('Horaire de retrait')"))
+boss("preparation()")
+assert(boss("dialog.innerHTML.includes('wave.com/fr/business/')"))
+console.log('V8.2 · 15 écrans de démonstration, isolation du stock et bilan OK')

@@ -312,6 +312,11 @@ await staff('operations73','e',visit,400)
 await ask('a',visit,400)
 const prospect=(await staff('terrain73','d',visit)).visits[0]
 await staff('terrain73','d',visit,400)
+await staff('terrain73','d',{...visit,id:prospect.id,outcome:3},400)
+await staff('terrain73','d',{...visit,id:prospect.id,barrier:99},400)
+const closed=(await staff('terrain73','d',{...visit,id:prospect.id,outcome:3,stage:4,barrier:2})).visits[0]
+assert.equal(closed.date,'')
+assert.equal(closed.barrier,2)
 assert(!(await ask('a')).visits)
 assert(!(await staff('operations73','e')).visits)
 assert.equal((await ask('admin',{...visit,id:prospect.id,stage:3})).visits[0].date,'')
