@@ -4,12 +4,15 @@ import assert from 'node:assert/strict'
 import worker from './server.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('pilot/0000_clients.sql','utf8'))
-const env={DB:{prepare(sql){const stmt=db.prepare(sql);return {first:()=>stmt.get()??null,bind:(...args)=>({run:()=>({meta:stmt.run(...args)}),first:()=>stmt.get(...args)??null})}}}}
-const call=(id,data,origin='https://test.local')=>worker.fetch(new Request('https://test.local/api/client',{headers:{'oai-authenticated-user-id':id,origin,'content-type':'application/json'},method:data?'POST':'GET',body:JSON.stringify(data)}),env)
+db.exec("INSERT INTO clients(owner,nickname,city) VALUES('legacy','Profil existant','3')")
+db.exec(readFileSync('pilot/0002_enrollment.sql','utf8'))
+assert.deepEqual({...db.prepare("SELECT nickname,city,journey,accepted_at FROM clients WHERE owner='legacy'").get()},{nickname:'Profil existant',city:'3',journey:'customer',accepted_at:null})
+const env={PILOT_ENROLLMENT_EMAILS:'a@test.local,b@test.local,pro@test.local,a2@test.local,field@test.local,ops@test.local,newshop@test.local',DB:{prepare(sql){const stmt=db.prepare(sql);return {first:()=>stmt.get()??null,bind:(...args)=>({run:()=>({meta:stmt.run(...args)}),first:()=>stmt.get(...args)??null})}}}}
+const call=(id,data,origin='https://test.local')=>worker.fetch(new Request('https://test.local/api/client',{headers:{'oai-authenticated-user-id':id,'oai-authenticated-user-email':id+'@test.local',origin,'content-type':'application/json'},method:data?'POST':'GET',body:JSON.stringify(data)}),env)
 assert.equal((await call('')).status,401)
 assert.equal((await call('a',{city:1,nickname:'A'},'https://other.local')).status,403)
 assert.equal((await call('a',{city:50,nickname:'A'})).status,400)
-await call('a',{city:1,nickname:'Abidjan',acceptPilot:true})
+await call('a',{city:1,nickname:'Abidjan',acceptPilot:true,journey:'customer'})
 assert.equal((await (await call('a')).json()).nickname,'Abidjan')
 assert.equal(await (await call('b')).json(),null)
 await call('a',{remove:true})
@@ -26,7 +29,7 @@ async function ask(id,body,expected=200){
  return info
 }
 await ask('pro',{op:'apply',name:'A',area:'B',city:0},403)
-for(const id of ['pro','a','b'])assert.equal((await call(id,{nickname:id,city:0,acceptPilot:true})).status,200)
+for(const id of ['pro','a','b'])assert.equal((await call(id,{nickname:id,city:0,acceptPilot:true,journey:'customer'})).status,200)
 const m=await ask('pro',{op:'apply',name:'A',area:'B',city:0})
 let review={op:'review',id:m.shops[0].id,status:'ok'}
 await ask('pro',review,400)
@@ -109,7 +112,7 @@ assert(!(await trial('seller')).pro[0].code)
 assert.equal((await trial('self')).own.length,0)
 await trial('seller',{op:'pickup',id:ticket.id,code:ticket.code})
 assert.equal((await trial('buyer')).own[0].status,'picked')
-await trial('buyer',{nickname:'Awa',city:1,acceptPilot:true},200,'admin','client')
+await trial('buyer',{nickname:'Awa',city:1,acceptPilot:true,journey:'customer'},200,'admin','client')
 assert.equal(await trial('seller',null,200,'admin','client'),null)
 console.log('Profils séparés, droits, photos, favoris et commande V4 OK')
 const tomorrow=offer.day
@@ -210,7 +213,7 @@ for(const [user,key] of [['field','a'],['ops','b']]){
  assert(!(await staff('impostor',key,null,200,user+'@test.local')).staff)
  for(const op of [first,{op:'fee',fee:23},{op:'revoke',id:m.id},{op:'settle',id:finished.id}])await staff(user,key,op,400)
 }
-await call('newshop',{nickname:'New',city:2,acceptPilot:true})
+await call('newshop',{nickname:'New',city:2,acceptPilot:true,journey:'customer'})
 const pendingShop=(await ask('newshop',{op:'apply',name:'Boutique',area:'Sud',city:2})).shops[0]
 const validate={op:'review',status:'ok',id:pendingShop.id}
 await staff('ops','b',validate,400)
@@ -274,9 +277,9 @@ assert.equal((await ask('newshop',{op:'reward'})).club.used,5)
 await ask('newshop',{op:'reward'},400)
 console.log('V7 · séparation du catalogue, parrainage et décompte des badges OK')
 
-assert.equal((await call('a',{city:0,nickname:'A',acceptPilot:true,extra:'a'.repeat(5000)})).status,400)
-assert.equal((await call('a',{city:0,nickname:'A',acceptPilot:true})).status,200)
-const bad=await worker.fetch(new Request('https://test.local/api/client',{method:'POST',headers:{origin:'https://test.local','content-type':'application/json','oai-authenticated-user-id':'a'},body:'{'}),env)
+assert.equal((await call('a',{city:0,nickname:'A',acceptPilot:true,journey:'customer',extra:'a'.repeat(5000)})).status,400)
+assert.equal((await call('a',{city:0,nickname:'A',acceptPilot:true,journey:'customer'})).status,200)
+const bad=await worker.fetch(new Request('https://test.local/api/client',{method:'POST',headers:{origin:'https://test.local','content-type':'application/json','oai-authenticated-user-id':'a','oai-authenticated-user-email':'a@test.local'},body:'{'}),env)
 assert.equal(bad.status,400)
 await ask('admin',{op:'examples',hide:true,reason:'x'.repeat(501000)},400)
 assert.equal((await ask('admin')).hideExamples,false)

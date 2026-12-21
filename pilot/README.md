@@ -70,3 +70,38 @@ Exécuter `bash pilot/run-checks.sh` depuis la racine avec Node 24. Les tests is
 - Serveur. Limite de taille en lecture et gestion des demandes mal formées.
 
 Avant ouverture, vérifier Safari iOS et Android sur appareils, les trois identités réelles, les photos du terrain, la restauration des données, les limites de charge et la gestion des sessions du fournisseur. Les flux SMS et Wave restent isolés. Ces essais ne constituent pas une certification de sécurité.
+
+## Pilote privé V7.2 — inscriptions sur invitation
+
+L’authentification est celle de Sites : chaque testeur utilise son propre
+compte ChatGPT. Le profil, les favoris, le dossier commerçant et les commandes
+sont associés à l’identifiant Sites, pas au navigateur. Les parcours Client
+et Commerçant sont des préférences d’accueil, pas des droits. Un commerçant
+doit toujours déposer son dossier et obtenir sa validation avant publication.
+Aucun collaborateur ne reçoit de droit administratif via cette inscription.
+
+Déploiement sur un environnement de test privé uniquement :
+
+1. Conserver l’autorisation Sites au mode privé et utiliser une base de test
+   séparée. Ne jamais exposer directement le Worker ni faire confiance à des
+   en-têtes transmis par un navigateur. Les deux en-têtes d’identité doivent
+   être renseignés et protégés par Sites.
+2. Appliquer les migrations dans l’ordre `0000_clients.sql`, `0001_pilot.sql`,
+   `0002_enrollment.sql` sur une base neuve. Pour une base privée existante,
+   sauvegarder et appliquer uniquement la migration `0002_enrollment.sql` ;
+   les profils existants ne sont pas supprimés, et leur premier consentement
+   à la V7.2 ne sera daté qu’au prochain enregistrement.
+3. Définir `PILOT_OWNER` et, pour les testeurs invités côté Sites,
+   `PILOT_ENROLLMENT_EMAILS` (adresses autorisées séparées par une virgule,
+   côté serveur uniquement, jamais dans le dépôt). Sans liste, seul le
+   propriétaire passe le contrôle applicatif. Retirer un testeur des deux
+   listes pour mettre fin à son accès, sans supprimer son historique.
+4. Exécuter `bash pilot/run-checks.sh` (Node 24). Puis, sur les appareils de
+   test, créer un compte Client et un compte Commerçant distincts. Reprendre
+   chaque profil sur un second navigateur connecté au même compte, vérifier
+   qu’un compte non invité est refusé et qu’un dossier en attente ne peut pas
+   publier. Ne pas utiliser les profils de démonstration du fondateur comme
+   preuve de validation de l’authentification réelle.
+
+Aucun SMS ni paiement réel. L’inscription publique, l’activation des
+collaborateurs et la validation sur les téléphones sont hors de ce brouillon.
