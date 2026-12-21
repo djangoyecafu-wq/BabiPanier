@@ -23,3 +23,11 @@ Le plan schématique fonctionne sans requête externe. Un lien permet d’ouvrir
 Babi Express est une option de réservation pour un à cinq exemplaires du même panier, selon le stock. Les frais simulés sont fixés côté serveur à 1 000 FCFA dans la commune du commerce et 1 500 FCFA ailleurs, une fois par commande. Le retrait est sélectionné par défaut et gratuit. La commission porte sur les paniers seuls. Les commandes antérieures gardent leur fonctionnement initial.
 
 Les points de livraison sont fictifs. Aucun service logistique ni paiement ne sont sollicités. Pour un commerce partenaire, le commerçant ou l’administration valide la préparation. L’étape de départ représente le coursier, puis le client peut tester la réception avec son code. Pour les commerces exemples, le client peut également simuler la préparation. Ces transitions manuelles et le code de test ne constituent pas une preuve de livraison réelle.
+
+## Pilote V5
+
+Depuis la racine, lancer avec Node 24 les commandes `node pilot/test.mjs`, `node pilot/test-ui.cjs`, `node pilot/test-adapters.mjs` puis `node pilot/build.mjs`. Le pilote privé utilise une identité fournie par la plateforme. Laisser l’accès limité au propriétaire. Ne jamais exposer le serveur directement avec des en-têtes d’identité fournis par le navigateur.
+
+Les profils, commandes et photos de test du pilote privé utilisent le stockage du pilote. Sur la démo statique, les essais restent locaux. Le service worker limite son cache aux icônes et au manifeste. La réservation nécessite une connexion au pilote.
+
+Les reçus, remboursements et reversements sont fictifs. Les adaptateurs Wave et Twilio Verify sont isolés du serveur et testés avec un transport factice. Avant toute ouverture, prévoir une identité vérifiée, une limitation des tentatives, un compte marchand validé, des secrets côté serveur, des notifications authentifiées, un registre transactionnel avec déduplication et rapprochement, des essais de bout en bout et une validation des conditions et de la confidentialité.

@@ -1,0 +1,9 @@
+{
+ "id":"/","name":"BabiPanier · Abidjan","short_name":"BabiPanier",
+ "lang":"fr-CI","display":"standalone","scope":"/","start_url":"/",
+ "theme_color":"#07553e","background_color":"#f9faf5",
+ "icons":[
+  {"src":"/icon-192.png","sizes":"192x192","type":"image/png"},
+  {"src":"/icon-512.png","sizes":"512x512","type":"image/png"}
+ ]
+}
