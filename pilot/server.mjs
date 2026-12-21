@@ -27,6 +27,13 @@ function change(s,b,user,admin){
  const num=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max
  const str=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max
  switch(b.op){
+ case 'favorite':{
+  check(a&&active(a)&&a.open)
+  s.favorites=s.favorites||[]
+  const found=s.favorites.some(x=>x.uid===user&&x.id===a.id)
+  if(found)s.favorites=s.favorites.filter(x=>x.uid!==user||x.id!==a.id)
+  else s.favorites.push({uid:user,id:a.id})
+  break}
  case 'apply':
   check(!shop&&str(b.name,40)&&str(b.area,50)&&num(b.city,0,9),'Vérifie les informations du commerce.')
   s.shops.push({id:s.next++,owner:user,status:'pending',name:b.name.trim(),area:b.area.trim(),city:b.city});break
@@ -61,7 +68,7 @@ function view(s,user,admin){
  const own=s.sales.filter(x=>x.client===user)
  const pro=x=>x.sid===0?admin:x.sid===shop?.id
  const clean=({code,client,attempts,...x})=>x
- return {admin,fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
+ return {admin,favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
  offers:s.offers.map(x=>{
  const visible=x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
  const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
@@ -78,23 +85,51 @@ export default {
   const url=new URL(req.url)
   const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
   if(url.pathname==='/') return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
-  const owner=req.headers.get('oai-authenticated-user-id')
+  const uid=req.headers.get('oai-authenticated-user-id')
+  if(!uid)return new Response(null,{status:401,headers})
+  const email=req.headers.get('oai-authenticated-user-email')
+  const founder=Boolean(email&&email.toLowerCase()===env.PILOT_OWNER)
+  const role=url.searchParams.get('as')||'self'
+  if(role!=='self'&&(!founder||!['buyer','seller'].includes(role)))return new Response(null,{status:403,headers})
+  const owner=role==='self'?uid:'trial:'+role+':'+uid
+  const admin=founder&&role==='self'
+  if(url.pathname==='/api/photo'&&req.method==='GET'){
+   const row=await env.DB.prepare('SELECT rev,payload FROM pilot WHERE id=1').first()
+   const id=Number(url.searchParams.get('id'))
+   const offer=row&&view(JSON.parse(row.payload),owner,admin).offers.find(x=>x.id===id)
+   if(!offer?.photo)return new Response(null,{status:404,headers})
+   const blob=await env.BUCKET.get('offers/'+offer.photo)
+   if(!blob)return new Response(null,{status:404,headers})
+   return new Response(blob.body,{headers:{...headers,'Content-Type':'image/jpeg','Content-Security-Policy':"default-src 'none'; sandbox"}})
+  }
+
   if(url.pathname==='/api/pilot'){
    if(!owner)return new Response(null,{status:401,headers})
-   const email=req.headers.get('oai-authenticated-user-email')||''
-   const admin=Boolean(email&&email.toLowerCase()===env.PILOT_OWNER)
    if(req.method!=='GET'&&(req.method!=='POST'||req.headers.get('origin')!==url.origin||req.headers.get('content-type')!=='application/json'))return new Response(null,{status:403,headers})
    const row=await env.DB.prepare('SELECT rev,payload FROM pilot WHERE id=1').first()
    const s=row?JSON.parse(row.payload):initial()
    let error
    if(req.method==='POST'){
+    if(Number(req.headers.get('content-length'))>500000)return Response.json({error:'Envoi trop volumineux.'},{status:413,headers})
     const body=await req.json().catch(()=>null)
     if(!body||body.rev!==(row?.rev||0))return Response.json({error:'Le stock a changé. Actualise puis réessaie.'},{status:409,headers})
     try{error=change(s,body,owner,admin)}catch(e){return Response.json({error:e.message},{status:400,headers})}
+    let photoKey
+    if(body.op==='publish'&&body.photo){
+     try{
+      check(typeof body.photo==='string'&&body.photo.length<450000&&body.photo.startsWith('data:image/jpeg;base64,'))
+      const bytes=Uint8Array.from(atob(body.photo.split(',')[1]),x=>x.charCodeAt(0))
+      check(bytes.length>=100&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes.at(-2)===255&&bytes.at(-1)===217)
+      photoKey=crypto.randomUUID()
+      await env.BUCKET.put('offers/'+photoKey,bytes)
+      s.offers[0].photo=photoKey
+     }catch{return Response.json({error:'Photo non enregistrée. Réessaie avec un JPEG plus petit.'},{status:400,headers})}
+    }
     const result=await env.DB.prepare('INSERT INTO pilot(id,rev,payload) VALUES(1,1,?) ON CONFLICT(id) DO UPDATE SET rev=rev+1,payload=excluded.payload WHERE rev=?').bind(JSON.stringify(s),body.rev).run()
+    if(!result.meta.changes&&photoKey)await env.BUCKET.delete('offers/'+photoKey)
     if(!result.meta.changes)return Response.json({error:'Modification simultanée. Actualise puis réessaie.'},{status:409,headers})
    }
-   return Response.json({...view(s,owner,admin),rev:(row?.rev||0)+(req.method==='POST'?1:0),error},{headers})
+   return Response.json({...view(s,owner,admin),founder,rev:(row?.rev||0)+(req.method==='POST'?1:0),error},{headers})
   }
   if(url.pathname!=='/api/client')return new Response(null,{status:404})
   if(!owner)return new Response(null,{status:401,headers})
