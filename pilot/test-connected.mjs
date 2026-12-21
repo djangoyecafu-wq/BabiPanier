@@ -4,14 +4,15 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 const db=new DatabaseSync(':memory:')
-for(const f of ['0000_clients','0001_pilot'])db.exec(readFileSync('pilot/'+f+'.sql','utf8'))
-const env={PILOT_OWNER:'test@test.local',DB:{prepare(sql){const stmt=db.prepare(sql);return {first:()=>stmt.get()??null,bind:(...args)=>({run:()=>({meta:stmt.run(...args)}),first:()=>stmt.get(...args)??null})}}}}
-let user='unit'
-const fetch=(path,opts={})=>worker.fetch(new Request('https://test.local'+path,{...opts,headers:{...opts.headers,origin:'https://test.local','oai-authenticated-user-id':user,'oai-authenticated-user-email':user==='unit'?'test@test.local':'user@test.local'}}),env)
+for(const f of ['0000_clients','0001_pilot','0002_enrollment'])db.exec(readFileSync('pilot/'+f+'.sql','utf8'))
+const env={PILOT_OWNER:'test@test.local',PILOT_ENROLLMENT_EMAILS:'customer@test.local,merchant@test.local',DB:{prepare(sql){const stmt=db.prepare(sql);return {first:()=>stmt.get()??null,bind:(...args)=>({run:()=>({meta:stmt.run(...args)}),first:()=>stmt.get(...args)??null})}}}}
+const requestAs=user=>(path,opts={})=>worker.fetch(new Request('https://test.local'+path,{...opts,headers:{...opts.headers,origin:'https://test.local','oai-authenticated-user-id':user,'oai-authenticated-user-email':user==='unit'?'test@test.local':user+'@test.local'}}),env)
+const fetch=requestAs('unit')
 const html=await (await fetch('/')).text()
-function load(){
+function load(user='unit'){
+const storage=new Map()
 const elements={},document={querySelector:s=>elements[s]??={style:{},options:[{},{},{},{}],insertAdjacentHTML(){},value:'',add(){},showModal(){this.open=true},close(){this.open=false}}}
-const ctx=vm.createContext({document,fetch,crypto,setTimeout,clearTimeout,Option:class{},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},scrollTo(){}})
+const ctx=vm.createContext({document,fetch:requestAs(user),crypto,setTimeout,clearTimeout,Option:class{},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},scrollTo(){}})
 vm.runInContext(html.split('<script>')[1].split('</script>')[0],ctx)
 return s=>vm.runInContext(s,ctx)
 }
@@ -46,12 +47,52 @@ assert(run("dialog.innerHTML.includes('Droits enregistrés')"))
 run("state={...state,admin:false,team:undefined,history:undefined,staff:{role:'field',active:true,until:Date.now()+10000},dossiers:[{id:7,name:'Test & Co',area:'B',city:2}],queue:[]};go(5)")
 assert(run("extra.innerHTML.includes('Test &amp; Co')&&!extra.innerHTML.includes('Commissions')"))
 console.log('Team screens OK')
-user='customer'
-const client=load()
+const client=load('customer')
 await new Promise(r=>setTimeout(r,80))
-assert(client('!state.admin&&!state.founder'))
+assert(client("!state.admin&&!state.founder&&!$('#enroll').hidden"))
 client("checkout(1)")
 assert(client('page===3&&resumeBasket===1'))
-await client("changeProfile({city:1,nickname:'Aya',acceptPilot:true})")
+await client("changeProfile({city:1,nickname:'Aya',acceptPilot:true,journey:'customer'})")
 assert(client("page===0&&resumeBasket===null&&dialog.innerHTML.includes('Ma réservation')&&dialog.innerHTML.includes(getOffer(1).name)"))
 console.log('Retour au panier après création de profil OK')
+
+const merchant = load('merchant')
+await new Promise(r=>setTimeout(r,60))
+assert(merchant('profile===null&&!state.admin&&!state.founder'))
+merchant('begin(4)')
+assert(merchant("page===3&&extra.innerHTML.includes('Inscription · Commerçant')"))
+await merchant("changeProfile({city:3,nickname:'Koffi',acceptPilot:true,journey:'merchant'})")
+assert(merchant("page===4&&extra.innerHTML.includes('Inscrire un commerce')"))
+await merchant("request({op:'apply',name:'Boutique test',city:3,area:'Plateau'})")
+assert(merchant("ownShop().status==='pending'"))
+assert(merchant("extra.innerHTML.includes('Publication désactivée')"))
+const anotherDevice=load('merchant')
+await new Promise(r=>setTimeout(r,60))
+assert(anotherDevice("profile.nickname==='Koffi'&&profile.journey==='merchant'&&ownShop().name==='Boutique test'&&$('#enroll').hidden"))
+assert(client("profile.nickname==='Aya'&&profile.journey==='customer'&&!ownShop()"))
+const enrolled = (await (await fetch('/api/pilot')).json()).enrolled
+assert.equal(enrolled,2)
+assert.equal(await (await requestAs('outsider')('/api/client')).status,403)
+assert.equal(await (await requestAs('outsider')('/')).status,403)
+assert.equal(await (await requestAs('merchant')('/api/pilot?as=seller')).status,403)
+assert.equal((await worker.fetch(new Request('https://test.local/api/pilot'),env)).status,401)
+assert.equal((await worker.fetch(new Request('https://test.local/api/pilot',{
+ headers:{'oai-authenticated-user-id':'customer'}
+}),env)).status,401)
+const merchantAPI=requestAs('merchant')
+const saveAsMerchant=(body)=>merchantAPI('/api/client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+assert.equal((await saveAsMerchant({nickname:'Koffi',city:3,journey:'admin',acceptPilot:true})).status,400)
+assert.equal((await saveAsMerchant({nickname:'Koffi',city:3,journey:'merchant',acceptPilot:false})).status,400)
+const record=()=>db.prepare("SELECT accepted_at FROM clients WHERE owner='merchant'").get()?.accepted_at
+const firstAcceptance=record()
+assert(Number.isFinite(Date.parse(firstAcceptance)))
+assert.equal((await saveAsMerchant({nickname:'Koffi M.',city:3,journey:'merchant',acceptPilot:true})).status,200)
+assert.equal(record(),firstAcceptance)
+await saveAsMerchant({remove:true})
+assert.equal(await (await merchantAPI('/api/client')).json(),null)
+assert.equal(record(),undefined)
+assert.equal((await (await requestAs('customer')('/api/client')).json()).nickname,'Aya')
+env.PILOT_ENROLLMENT_EMAILS=''
+assert.equal((await merchantAPI('/api/pilot')).status,403)
+assert.equal((await fetch('/api/pilot')).status,200)
+console.log('V7.2 · inscriptions privées, comptes distincts et synchronisation sur une seconde session OK')

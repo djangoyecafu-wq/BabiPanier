@@ -314,11 +314,15 @@ export default {
    const [type,data]=assets[url.pathname]
    return new Response(Uint8Array.from(atob(data),x=>x.charCodeAt(0)),{headers:{'Content-Type':type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'}})
   }
-  if(url.pathname==='/') return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
+  // These headers are inserted by the trusted private Sites gateway. The
+  // worker must not be deployed directly or with public Sites access.
   const uid=req.headers.get('oai-authenticated-user-id')
-  if(!uid)return new Response(null,{status:401,headers})
-  const email=req.headers.get('oai-authenticated-user-email')
-  const founder=Boolean(email&&email.toLowerCase()===env.PILOT_OWNER)
+  const email=req.headers.get('oai-authenticated-user-email')?.trim().toLowerCase()
+  if(!uid||!email)return new Response(null,{status:401,headers})
+  const founder=email===env.PILOT_OWNER?.trim().toLowerCase()
+  const invited=(env.PILOT_ENROLLMENT_EMAILS||'').split(',').some(entry=>entry.trim().toLowerCase()===email)
+  if(!founder&&!invited)return new Response('Ce compte n’est pas autorisé dans le pilote.',{status:403,headers})
+  if(url.pathname==='/') return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
   const role=url.searchParams.get('as')||'self'
   if(role!=='self'&&(!founder||!['buyer','seller'].includes(role)))return new Response(null,{status:403,headers})
   const owner=role==='self'?uid:'trial:'+role+':'+uid
@@ -371,7 +375,7 @@ export default {
   if(url.pathname!=='/api/client')return new Response(null,{status:404})
   if(!owner)return new Response(null,{status:401,headers})
   const json=x=>Response.json(x,{headers})
-  if(req.method==='GET')return json(await env.DB.prepare('SELECT nickname, city FROM clients WHERE owner=?').bind(owner).first())
+  if(req.method==='GET')return json(await env.DB.prepare('SELECT nickname, city, journey FROM clients WHERE owner=?').bind(owner).first())
   if(req.method!=='POST'||req.headers.get('origin')!==url.origin||req.headers.get('content-type')!=='application/json')return new Response(null,{status:403,headers})
   const body=await readBody(req,4096)
   if(body?.remove===true){
@@ -379,7 +383,12 @@ export default {
     return json(null)
   }
   if(body?.acceptPilot!==true||typeof body?.nickname!=='string'||!body.nickname.trim()||body.nickname.length>32||!Number.isInteger(body.city)||body.city<0||body.city>9)return new Response(null,{status:400,headers})
-  await env.DB.prepare('INSERT INTO clients(owner,nickname,city) VALUES(?,?,?) ON CONFLICT(owner) DO UPDATE SET nickname=excluded.nickname,city=excluded.city').bind(owner,body.nickname.trim(),String(body.city)).run()
-  return json({nickname:body.nickname.trim(),city:String(body.city)})
+  if(!['customer','merchant'].includes(body.journey))return new Response(null,{status:400,headers})
+  const profile={nickname:body.nickname.trim(),city:String(body.city),journey:body.journey}
+  await env.DB.prepare(`INSERT INTO clients(owner,nickname,city,journey,accepted_at) VALUES(?,?,?,?,?)
+    ON CONFLICT(owner) DO UPDATE SET nickname=excluded.nickname,city=excluded.city,journey=excluded.journey,
+    accepted_at=COALESCE(clients.accepted_at,excluded.accepted_at)`).bind(
+    owner,profile.nickname,profile.city,profile.journey,new Date().toISOString()).run()
+  return json(profile)
  }
 }
