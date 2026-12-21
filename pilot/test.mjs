@@ -9,7 +9,7 @@ const call=(id,data,origin='https://test.local')=>worker.fetch(new Request('http
 assert.equal((await call('')).status,401)
 assert.equal((await call('a',{city:1,nickname:'A'},'https://other.local')).status,403)
 assert.equal((await call('a',{city:50,nickname:'A'})).status,400)
-await call('a',{city:1,nickname:'Abidjan'})
+await call('a',{city:1,nickname:'Abidjan',acceptPilot:true})
 assert.equal((await (await call('a')).json()).nickname,'Abidjan')
 assert.equal(await (await call('b')).json(),null)
 await call('a',{remove:true})
@@ -25,6 +25,8 @@ async function ask(id,body,expected=200){
  if(res.ok)rev=info.rev
  return info
 }
+await ask('pro',{op:'apply',name:'A',area:'B',city:0},403)
+for(const id of ['pro','a','b'])assert.equal((await call(id,{nickname:id,city:0,acceptPilot:true})).status,200)
 const m=await ask('pro',{op:'apply',name:'A',area:'B',city:0})
 let review={op:'review',id:m.shops[0].id,status:'ok'}
 await ask('pro',review,400)
@@ -96,7 +98,7 @@ assert(!(await trial('seller')).pro[0].code)
 assert.equal((await trial('self')).own.length,0)
 await trial('seller',{op:'pickup',id:ticket.id,code:ticket.code})
 assert.equal((await trial('buyer')).own[0].status,'picked')
-await trial('buyer',{nickname:'Awa',city:1},200,'admin','client')
+await trial('buyer',{nickname:'Awa',city:1,acceptPilot:true},200,'admin','client')
 assert.equal(await trial('seller',null,200,'admin','client'),null)
 console.log('Profils séparés, droits, photos, favoris et commande V4 OK')
 const tomorrow=offer.day
@@ -156,3 +158,11 @@ assert.equal(finished.step,3)
 assert.equal(finished.status,'picked')
 await trial('buyer',deliver,400)
 console.log('Babi Express OK')
+const settlement={op:'settle',id:finished.id}
+await trial('buyer',settlement,400)
+await trial('seller',settlement,400)
+await trial('self',{...settlement,id:parcel.id},400)
+await trial('self',settlement)
+await trial('self',settlement,400)
+await trial('buyer',{nickname:'Awa',city:1},400,'admin','client')
+console.log('V5 settlement and profile controls OK')

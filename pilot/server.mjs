@@ -104,6 +104,9 @@ function change(s,b,user,admin){
   check(o.attempts<5,'Trop d’essais. Annule puis renouvelle la réservation.')
   if(o.code!==b.code){o.attempts++;return 'Code incorrect. Il reste '+(5-o.attempts)+' essai(s).'}
   o.status='picked';break
+ case 'settle':
+  check(admin&&o?.sid&&o.method>0&&o.status==='picked'&&!o.settledAt&&(!o.issue||o.resolved),'Reversement impossible ou déjà enregistré.')
+  o.settledAt=Date.now();break
  case 'rate':check(o&&o.client===user&&o.status==='picked'&&num(b.rating,1,5));o.rating=b.rating;break
  case 'report':check(o&&o.client===user&&str(b.issue,180));o.issue=b.issue;o.resolved=false;break
  case 'resolve':check(admin&&o?.issue);o.resolved=true;break
@@ -131,6 +134,12 @@ export default {
  async fetch(req,env) {
   const url=new URL(req.url)
   const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
+  headers['Referrer-Policy']='no-referrer'
+  headers['Permissions-Policy']='camera=(), microphone=(), geolocation=(self)'
+  if(typeof assets!=='undefined'&&Object.hasOwn(assets,url.pathname)){
+   const [type,data]=assets[url.pathname]
+   return new Response(Uint8Array.from(atob(data),x=>x.charCodeAt(0)),{headers:{'Content-Type':type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'}})
+  }
   if(url.pathname==='/') return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
   const uid=req.headers.get('oai-authenticated-user-id')
   if(!uid)return new Response(null,{status:401,headers})
@@ -160,6 +169,10 @@ export default {
     if(Number(req.headers.get('content-length'))>500000)return Response.json({error:'Envoi trop volumineux.'},{status:413,headers})
     const body=await req.json().catch(()=>null)
     if(!body||body.rev!==(row?.rev||0))return Response.json({error:'Le stock a changé. Actualise puis réessaie.'},{status:409,headers})
+    if(!founder&&['apply','publish','relist','reserve'].includes(body.op)){
+     const account=await env.DB.prepare('SELECT nickname FROM clients WHERE owner=?').bind(owner).first()
+     if(!account)return Response.json({error:'Crée ton profil avant de continuer.'},{status:403,headers})
+    }
     try{error=change(s,body,owner,admin)}catch(e){return Response.json({error:e.message},{status:400,headers})}
     let photoKey
     if(body.op==='publish'&&body.photo){
@@ -176,7 +189,8 @@ export default {
     if(!result.meta.changes&&photoKey)await env.BUCKET.delete('offers/'+photoKey)
     if(!result.meta.changes)return Response.json({error:'Modification simultanée. Actualise puis réessaie.'},{status:409,headers})
    }
-   return Response.json({...view(s,owner,admin),founder,rev:(row?.rev||0)+(req.method==='POST'?1:0),error},{headers})
+   const enrolled=admin?(await env.DB.prepare("SELECT COUNT(*) AS n FROM clients WHERE owner NOT LIKE 'trial:%'").first()).n:undefined
+   return Response.json({...view(s,owner,admin),enrolled,founder,rev:(row?.rev||0)+(req.method==='POST'?1:0),error},{headers})
   }
   if(url.pathname!=='/api/client')return new Response(null,{status:404})
   if(!owner)return new Response(null,{status:401,headers})
@@ -188,7 +202,7 @@ export default {
     await env.DB.prepare('DELETE FROM clients WHERE owner=?').bind(owner).run()
     return json(null)
   }
-  if(typeof body?.nickname!=='string'||!body.nickname.trim()||body.nickname.length>32||!Number.isInteger(body.city)||body.city<0||body.city>9)return new Response(null,{status:400,headers})
+  if(body.acceptPilot!==true||typeof body?.nickname!=='string'||!body.nickname.trim()||body.nickname.length>32||!Number.isInteger(body.city)||body.city<0||body.city>9)return new Response(null,{status:400,headers})
   await env.DB.prepare('INSERT INTO clients(owner,nickname,city) VALUES(?,?,?) ON CONFLICT(owner) DO UPDATE SET nickname=excluded.nickname,city=excluded.city').bind(owner,body.nickname.trim(),String(body.city)).run()
   return json({nickname:body.nickname.trim(),city:String(body.city)})
  }

@@ -1,5 +1,7 @@
 <!doctype html>
 <html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07553e"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BabiPanier"><meta name="referrer" content="no-referrer">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png">
 <title>BabiPanier • Abidjan</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:0 16px calc(110px + env(safe-area-inset-bottom));background:#fafbf6;color:#153a30;font:15px system-ui}button,input,select{font:inherit;color:inherit;border:none;background:none;min-height:44px;cursor:pointer}svg{width:22px;height:22px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -90,12 +92,13 @@ dialog{max-height:88dvh}.body{padding:20px 20px max(24px,env(safe-area-inset-bot
 @media(max-width:415px){.plan{height:375px}.plan button{font-size:11px;padding:0 5px}}
 @media(max-width:360px){.plan{height:auto;display:grid;grid-template-columns:1fr 1fr;padding:6px;gap:6px}.plan button{position:static;transform:none}}
 .dispatch{border:0;margin:16px 0;padding:0;min-width:0}.dispatch legend{font-weight:700}.dispatch label{margin:8px 0;padding:12px;gap:8px;border-radius:14px;cursor:pointer}.dispatch label:has(input:checked){background:#eff8ed;border-color:#117350}.dispatch input{width:18px;min-height:18px;accent-color:#076447;flex-shrink:0}.dispatch span{font-size:14px;flex:1;font-weight:700}.dispatch small,.dispatch em{font-size:12px;margin:2px 0;font-weight:500}.dispatch em{color:#96501b;font-weight:700;text-align:right;max-width:85px}.delivery{padding:14px;border:1px solid #f4e0c3;background:#fff9ef;border-radius:16px;margin:12px 0}.delivery b{color:#92400c;font-size:16px}.track{display:flex;padding:0;list-style:none}.track li{flex:1;text-align:center;font-size:11px;color:#68685e;border-top:4px solid #dcded4;padding:8px 2px}.track li.reached{color:#07553e;border-color:#16825b;font-weight:700}#basketForm .field select{font-size:16px}
+.stub{background:#fffcf2;border-radius:16px;padding:16px;margin:12px 0;border:1px dashed #cbbf99}.stub hr{border:0;border-top:1px dashed #cbbf99}.stub .row{padding-block:8px}.stub .row b{font-size:16px}.sheet p,.body p{line-height:1.45}#extras .sheet{margin-bottom:14px}#entry button,.body .action,.sheet .action{min-height:48px}footer .link{margin:0 6px}
 </style>
 <header><strong id="brand">Babi<span>Panier</span></strong><select id="city" aria-label="Commune"><option value="">Tout Abidjan</option></select></header>
-<div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · PILOTE 4.2</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button></section>
+<div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · PILOTE V5</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button></section>
 <label id="search"><input id="q" type="search" placeholder="Panier, commerce, commune…" aria-label="Rechercher"></label><div class="shortcuts"><button id="near" onclick="locate()">Autour de moi</button><button class="mini" onclick="cityMap()">Carte</button><button id="filterBtn" class="mini" onclick="filters()">Filtres</button><button class="mini" aria-label="Actualiser" onclick="request(null,'Catalogue actualisé')">↻</button></div><div role="status" id="notice"></div><div id="cats"></div></div>
 <div class="row"><h2 id="heading" aria-live="polite"></h2><select id="sort" aria-label="Trier"><option>Suggestions</option><option>Prix croissant</option><option>Retrait tôt</option><option disabled>Distance</option></select></div>
-<div id="extras"></div><div id="list"></div></main><footer>Offres fictives · Visuels IA ou commerçants<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
+<div id="extras"></div><div id="list"></div></main><footer><button class="link" onclick="getStarted()">Premiers pas</button><button class="link" onclick="installHelp()">Installer</button><button class="link" onclick="rules()">Confidentialité</button><br>Offres fictives · Visuels IA ou commerçants<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
 <script>
 const $=s=>document.querySelector(s),icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
 const heart=icon('M12 21 3 12C-2 5 7 0 12 7C17 0 26 5 21 12Z');
@@ -215,6 +218,9 @@ function change(s,b,user,admin){
   check(o.attempts<5,'Trop d’essais. Annule puis renouvelle la réservation.')
   if(o.code!==b.code){o.attempts++;return 'Code incorrect. Il reste '+(5-o.attempts)+' essai(s).'}
   o.status='picked';break
+ case 'settle':
+  check(admin&&o?.sid&&o.method>0&&o.status==='picked'&&!o.settledAt&&(!o.issue||o.resolved),'Reversement impossible ou déjà enregistré.')
+  o.settledAt=Date.now();break
  case 'rate':check(o&&o.client===user&&o.status==='picked'&&num(b.rating,1,5));o.rating=b.rating;break
  case 'report':check(o&&o.client===user&&str(b.issue,180));o.issue=b.issue;o.resolved=false;break
  case 'resolve':check(admin&&o?.issue);o.resolved=true;break
@@ -425,6 +431,7 @@ function admission(id){
  modalForm('Demander une correction',field('Précise ce que le commerçant doit compléter','reason',150),'Renvoyer le dossier',f=>request({op:'review',id,status:'refused',reason:f.reason},'Dossier transmis.'))
 }
 function applyShop(){
+ if(requiresProfile()){begin(4);return}
  const m=ownShop()
  modalForm(m?'Corriger ma fiche':'Mon commerce','<p>Validation manuelle avant publication. Pour ce pilote, saisis des données fictives.</p>'+field('Enseigne','name',40,m?.name||'')+select('Commune','city',cities,m?.city||0)+field('Quartier et repère de retrait','area',50,m?.area||'')+'<label class="tick"><input required type="checkbox">Je peux décrire les produits, leur conservation et les allergènes du jour.</label>','Demander la validation',f=>request({op:m?'revise':'apply',name:f.name.trim(),area:f.area.trim(),city:+f.city},'Dossier transmis.'))
 }
@@ -444,6 +451,7 @@ const landmarks=['Portail bleu · rue des Manguiers','Entrée du marché démo',
 const progressNames=['En préparation','Prête au commerce','En chemin','Livrée']
 function orderStatus(o){return o.express&&o.status!=='cancelled'?progressNames[o.step]:names[o.status]}
 function checkout(i){
+ if(requiresProfile()){begin(0);return}
  const a=getOffer(i)
  show('<div class="body">'+link('‹ Retour au détail','detail('+i+')')+'<h2>Ma réservation</h2><b>'+a.name+'</b><small>'+a.shop+' · '+a.city+' · '+money(a.p)+' par panier</small><form id="basketForm">'+select('Quantité','count',Array.from({length:Math.min(5,a.left)},(_,k)=>(k+1)+' panier'+(k?'s':'')))+
  '<fieldset class="dispatch"><legend>Comment le recevoir ?</legend><label><input type="radio" name="ship" value="0" checked><span>Retrait sur place<small>'+period(a)+' · '+(a.area||areas[cities.indexOf(a.city)])+'</small></span><em>Gratuit</em></label><label><input type="radio" name="ship" value="1"><span>Babi Express<small>Livraison simulée</small></span><em id="quote">dès '+money(1000)+'</em></label></fieldset>'+
@@ -462,7 +470,7 @@ function checkout(i){
   form.elements.mode.options[0].textContent=express?'À la livraison':'Au retrait'
   $('#bill').innerHTML='<small>'+count+' × '+money(a.p)+' · '+(express?'Livraison '+money(charge):'Retrait gratuit')+'</small><b>Total · '+money(total)+'</b><small>'+(saved>0?'Économie nette de '+money(saved):saved===0?'La livraison absorbe toute l’économie.':money(-saved)+' au-dessus du prix initial. Le retrait reste gratuit.')+'</small>'
  }
- form.onsubmit=e=>{e.preventDefault();reserve(i,readOrder())}
+ form.onsubmit=e=>{e.preventDefault();const f=readOrder();if(f.method)testPayment(i,f);else reserve(i,f)}
  form.onchange()
 }
 function reserve(id,options={count:1,method:0}){request({op:'reserve',id,...options},options.express?'Babi Express · livraison simulée.':'Panier réservé pour le test.',2)}
@@ -535,6 +543,11 @@ function row(o,mode){
   if(a.blocked)h+='<p class="alert">Offre suspendue. Retrait bloqué.</p>';else if(mode==='pro')h+=action('Vérifier le code','verify('+o.id+')')
   h+=link('Annuler la réservation','cancel('+o.id+')')
  }
+ if(mode==='client')h+=link('Voir le reçu de test','receipt('+o.id+')')
+ if(mode!=='client'&&o.status==='picked'&&o.sid&&o.method>0){
+  h+='<small>Net partenaire · '+money(o.amount-o.fee)+' · '+(o.settledAt?'Reversement simulé':o.issue&&!o.resolved?'Réclamation ouverte':'À reverser')+'</small>'
+  if(mode==='admin'&&!o.settledAt&&(!o.issue||o.resolved))h+=link('Simuler le reversement','settlement('+o.id+')')
+ }
  if(mode==='client'){
   if(o.status==='picked')h+=o.rating?'<p>Note · '+o.rating+'/5</p>':link('Donner une note','rate('+o.id+')')
   h+=o.issue?'<small>Réclamation '+(o.resolved?'traitée':'transmise')+'</small>':link('Signaler un souci','reportIssue('+o.id+')')
@@ -579,7 +592,7 @@ function merchant(){
  const mine=data.filter(a=>a.sid===m?.id)
  const paid=state.pro.filter(o=>o.sid===m?.id&&o.status==='picked')
  if(m?.status==='ok')h+='<div class="stats"><div><b>'+money(sum(paid,'amount')-sum(paid,'fee'))+'</b>Net simulé</div><div><b>'+state.fee+' %</b>Commission test</div></div>'+mine.map(a=>'<hr>'+tag(a.blocked?'Suspendu':a.expired?'Terminé':a.open?'Publié':'Masqué')+'<br><b>'+a.name+'</b><small>'+period(a)+' · '+money(a.p)+'</small><small>'+a.left+' / '+a.qty+' restants</small>'+(a.blocked?'<p>'+esc(a.blocked)+'</p>':(!a.expired?link('Ajuster le stock','stock('+a.id+')')+link(a.open?'Masquer':'Réactiver','pause('+a.id+')'):'')+(a.allergy?link('Nouveau créneau','quick('+a.id+')'):'')+link('Copier et modifier','publish('+a.id+')'))).join('')
- extra.innerHTML=box(h)+'<h3>Retraits et commandes</h3>'+(state.admin?'<small>Tu peux aussi valider les retraits des 12 commerces exemples.</small>':'')+(state.pro.map(o=>row(o,'pro')).join('')||box('Aucune réservation pour le moment.'))
+ extra.innerHTML=box(h)+(m?.status==='ok'?finances(paid):'')+'<h3>Retraits et commandes</h3>'+(state.admin?'<small>Tu peux aussi valider les retraits des 12 commerces exemples.</small>':'')+(state.pro.map(o=>row(o,'pro')).join('')||box('Aucune réservation pour le moment.'))
 }
 function review(id,status){request({op:'review',id,status},'Statut du commerce mis à jour.')}
 function editFee(){modalForm('Commission de test',number('Taux pour les prochaines réservations (%)','fee',state.fee,30,0),'Enregistrer',f=>request({op:'fee',fee:+f.fee},'Nouveau taux enregistré.'))}
@@ -589,13 +602,77 @@ function adminPage(){
  const byCity=new Map()
  for(const o of done){const c=getOffer(o.aid).city;byCity.set(c,(byCity.get(c)||0)+o.amount)}
  const shops=state.shops.map(m=>'<hr>'+tag(names[m.status])+'<br><b>'+esc(m.name)+'</b><small>'+cities[m.city]+' · '+esc(m.area)+'</small>'+ (m.status==='ok'?link('Suspendre','review('+m.id+',&quot;paused&quot;)'):link('Valider','review('+m.id+',&quot;ok&quot;)'))+(m.status==='pending'?link('Demander une correction','admission('+m.id+')'):'')).join('')
- extra.innerHTML=box('<h2>Administration</h2><small>Bilan de test · '+done.length+' commandes terminées</small><div class="stats"><div><b>'+money(gross)+'</b>Ventes</div><div><b>'+money(fee)+'</b>Commissions</div></div>Net commerçants · '+money(gross-fee)+'<small>Livraison simulée hors ventes · '+money(done.reduce((v,o)=>v+(o.charge||0),0))+'</small>'+link('Commission simulée · '+state.fee+' %','editFee()')+[...byCity].map(([c,v])=>'<small>'+c+' · '+money(v)+'</small>').join(''))+box('<h3>Pilotage</h3>'+state.shops.filter(m=>m.status==='pending').length+' dossier(s) à vérifier · '+state.all.filter(o=>o.issue&&!o.resolved).length+' réclamation(s) ouverte(s)<br>'+action('Simuler ma rentabilité','simulate()'))+box('<h3>Commerces partenaires</h3>'+(shops||'Inscris ton premier commerce dans Pro.'))+box('<details><summary>Contrôler les offres partenaires</summary>'+ (data.filter(a=>a.sid&&!a.expired).map(a=>'<hr><b>'+a.name+'</b>'+meta(a)+'<small>'+esc(a.allergy||'Allergènes non renseignés')+' · '+esc(a.storage||'Conservation non renseignée')+'</small>'+(a.blocked?link('Lever la suspension','release('+a.id+')'):link('Suspendre','moderate('+a.id+')'))).join('')||'Aucune offre partenaire.')+'</details>')+'<h3>Commandes et réclamations</h3>'+(state.all.map(o=>row(o,'admin')).join('')||box('Aucune commande.'))
+ extra.innerHTML=box('<h2>Administration</h2><small>Bilan de test · '+done.length+' commandes terminées</small><div class="stats"><div><b>'+money(gross)+'</b>Ventes</div><div><b>'+money(fee)+'</b>Commissions</div></div>Net commerçants · '+money(gross-fee)+'<small>Livraison simulée hors ventes · '+money(done.reduce((v,o)=>v+(o.charge||0),0))+'</small>'+link('Commission simulée · '+state.fee+' %','editFee()')+[...byCity].map(([c,v])=>'<small>'+c+' · '+money(v)+'</small>').join(''))+finances(done)+launchPanel()+box('<h3>Pilotage</h3>'+state.shops.filter(m=>m.status==='pending').length+' dossier(s) à vérifier · '+state.all.filter(o=>o.issue&&!o.resolved).length+' réclamation(s) ouverte(s)<br>'+action('Simuler ma rentabilité','simulate()'))+box('<h3>Commerces partenaires</h3>'+(shops||'Inscris ton premier commerce dans Pro.'))+box('<details><summary>Contrôler les offres partenaires</summary>'+ (data.filter(a=>a.sid&&!a.expired).map(a=>'<hr><b>'+a.name+'</b>'+meta(a)+'<small>'+esc(a.allergy||'Allergènes non renseignés')+' · '+esc(a.storage||'Conservation non renseignée')+'</small>'+(a.blocked?link('Lever la suspension','release('+a.id+')'):link('Suspendre','moderate('+a.id+')'))).join('')||'Aucune offre partenaire.')+'</details>')+'<h3>Commandes et réclamations</h3>'+(state.all.map(o=>row(o,'admin')).join('')||box('Aucune commande.'))
+}
+
+function paymentLabel(o){
+ if(o.status==='cancelled')return o.method?'Remboursement simulé':'Annulé sans paiement'
+ if(o.method||o.status==='picked')return 'Paiement simulé'
+ return o.express?'À régler à la livraison':'À régler au retrait'
+}
+function receipt(id){
+ const o=state.own.find(x=>x.id===id)
+ if(!o)return
+ const a=getOffer(o.aid),total=o.amount+(o.charge||0)
+ show('<div class="body">'+tag('TEST · Aucun débit')+'<h2>Reçu BabiPanier</h2><div class="stub"><small>BP-'+o.id+' · '+new Date(o.time).toLocaleDateString('fr-FR',{timeZone:'Africa/Abidjan'})+'</small><b>'+a.shop+'</b><p>'+a.name+' × '+(o.count||1)+'</p><div class="row">Paniers <b>'+money(o.amount)+'</b></div><div class="row">'+(o.express?'Babi Express':'Retrait gratuit')+'<b>'+money(o.charge||0)+'</b></div><hr><div class="row">Total initial <b>'+money(total)+'</b></div><p>'+(o.method?modes[o.method]:'Sur place')+' · '+paymentLabel(o)+'</p><small>'+orderStatus(o)+' · Document de démonstration sans valeur comptable.</small></div>'+action('Retour à mes paniers','dialog.close()')+'</div>')
+}
+function testPayment(id,f){
+ const a=getOffer(id),total=a.p*f.count+(f.express?shipping(a,f.zone):0)
+ show('<div class="body">'+tag('Mobile Money · Test')+'<h2>'+modes[f.method]+'</h2><div class="stub"><small>'+a.shop+'</small><b>'+a.name+' × '+f.count+'</b><p class="price">'+money(total)+'</p><small>Sans débit. Ne saisis aucun numéro ni code secret.</small></div><p>Choisis le résultat à tester.</p><button id="acceptTest" class="action">Simuler un paiement accepté</button>'+link('Simuler un refus','paymentDeclined('+id+')')+'</div>')
+ $('#acceptTest').onclick=()=>reserve(id,f)
+}
+function paymentDeclined(id){
+ show('<div class="body"><h2>Paiement refusé · Test</h2><p>Aucun débit et aucun panier bloqué. Tu peux choisir un autre mode.</p>'+action('Réessayer','checkout('+id+')')+'</div>')
+}
+function settlement(id){
+ const o=state.all.find(o=>o.id===id)
+ if(!o)return
+ show('<div class="body"><h2>Reversement simulé</h2><b>'+getOffer(o.aid).shop+'</b><p>Commande BP-'+id+'</p><div class="stub"><p>Vente · '+money(o.amount)+'</p><p>Commission · '+money(o.fee)+'</p><b>Net à reverser · '+money(o.amount-o.fee)+'</b></div><p>Frais de livraison exclus. Aucun transfert réel.</p>'+action('Valider la simulation','settle('+id+')')+'</div>')
+}
+function settle(id){request({op:'settle',id},'Reversement de test enregistré.')}
+function finances(orders){
+ const eligible=orders.filter(o=>o.status==='picked'&&o.method>0&&o.sid)
+ const due=eligible.filter(o=>!o.settledAt&&(!o.issue||o.resolved))
+ const sent=eligible.filter(o=>o.settledAt)
+ const net=rows=>money(sum(rows,'amount')-sum(rows,'fee'))
+ const disputed=eligible.filter(o=>o.issue&&!o.resolved&&!o.settledAt)
+ return '<div class="sheet"><h3>Reversements · Test</h3><div class="stats"><div><b>'+net(due)+'</b>À reverser</div><div><b>'+net(sent)+'</b>Déjà simulés</div></div><small>'+net(disputed)+' en attente de résolution. Paniers partenaires payés via Mobile Money uniquement. Hors livraison.</small></div>'
+}
+function exportSales(){
+ if(!state.admin)return
+ const rows=[['Commande','Date UTC','Statut','Paniers','Vente FCFA','Livraison FCFA','Commission acquise FCFA','Net acquis FCFA','Mode','Reversement test']]
+ for(const o of state.all){
+  const done=o.status==='picked'
+  rows.push(['BP-'+o.id,new Date(o.time).toISOString(),orderStatus(o),o.count||1,o.amount,o.charge||0,done?o.fee:0,done?o.amount-o.fee:0,o.method?modes[o.method]:(o.express?'À la livraison':'Au retrait'),o.settledAt?new Date(o.settledAt).toISOString():''])
+ }
+ const url=URL.createObjectURL(new Blob(['\uFEFF',rows.map(r=>r.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
+ const a=document.createElement('a');a.href=url;a.download='BabiPanier-test-'+dayAt()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000)
+}
+function rules(){
+ show('<div class="body">'+tag('V5 · Document de travail')+'<h2>Règles du pilote</h2><p>BabiPanier teste la réservation de paniers anti-gaspi à Abidjan. Les prix et les paiements sont fictifs. Aucun déplacement ni envoi de produit.</p><h3>Réservations</h3><p>Une réservation réduit le stock de test. Tu peux annuler avant le retrait ou le départ de la livraison. Signale un souci depuis Mes paniers. Les points et les reçus n’ont aucune valeur marchande.</p><h3>Commerçants</h3><p>La validation concerne la fiche de test. Elle ne certifie pas la qualité des produits. Utilise des informations fictives et des photos de produits que tu es autorisé à partager.</p><h3>Données</h3><p>'+(cloud?'Le pilote privé associe ton identifiant de connexion à ton pseudo, ta commune, tes favoris et tes commandes. Les photos sont stockées séparément. Le fondateur voit les dossiers, les commandes et les réclamations.':'La démo publique conserve les données de test dans ce navigateur uniquement. Les rôles y sont simulés.')+'</p><p>La position utilisée pour le tri reste sur ton appareil. Ouvrir une carte externe ou WhatsApp quitte le pilote. Aucun numéro de téléphone, mot de passe ou code de paiement n’est demandé.</p><p>Tu peux supprimer ton profil depuis Compte. Les commandes et dossiers de test restent enregistrés. La durée de conservation et les conditions commerciales doivent être définies avant ouverture publique.</p>'+action('Compris','dialog.close()')+'</div>')
+}
+function installHelp(){
+ show('<div class="body"><h2>Installer BabiPanier</h2><p><b>Sur iPhone</b></p><p>Ouvre ce lien dans Safari. Dans Partager, choisis « Sur l’écran d’accueil », puis « Ajouter ». Active l’ouverture comme app web si Safari le propose.</p><p><b>Sur Android</b></p><p>Dans le menu du navigateur, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil » si disponible.</p><small>Une connexion reste nécessaire pour consulter le stock du pilote privé.</small>'+action('Compris','dialog.close()')+'</div>')
+}
+function getStarted(){
+ show('<div class="body"><h2>Bienvenue à BabiPanier</h2><p>Choisis ton parcours. Tu pourras en changer depuis Compte.</p>'+action('Je cherche un panier','begin(0)')+action('Je suis commerçant','begin(4)')+'<small>Accès de test uniquement. Aucune vente réelle.</small></div>')
+}
+let afterProfile=null
+function begin(dest){
+ if(dialog.open)dialog.close()
+ afterProfile=dest
+ if(profile){afterProfile=null;go(dest)}else go(3)
+}
+function requiresProfile(){return cloud&&person==='self'&&!state.founder&&!profile}
+function launchPanel(){
+ return box('<h3>Préparation du lancement</h3><small>Pilote V5 · '+(cloud?'Accès privé':'Simulation locale')+'</small><p>Profils enregistrés dans le pilote · '+(state.enrolled??'—')+'</p><p>Commerces validés · '+state.shops.filter(s=>s.status==='ok').length+'</p><p>Offres partenaires disponibles · '+data.filter(a=>a.sid&&a.visible&&a.left).length+'</p><p>Commandes terminées · '+state.all.filter(o=>o.status==='picked').length+'</p><p class="alert">SMS, encaissements et reversements réels désactivés. Aucune inscription publique.</p>'+link('Exporter le suivi CSV','exportSales()')+link('Règles du pilote','rules()'))
 }
 
 function account(){
- extra.innerHTML='<div class="sheet"><h2>'+(profile?'Bonjour '+esc(profile.nickname)+' !':'Mon profil client')+'</h2><small>'+(cloud?'Profil privé associé à ta connexion ChatGPT.':'Profil de démonstration sur cet appareil.')+'</small>'+(!ready?'<p id="load">Chargement du profil…</p>':'<form id="client">'+field('Prénom ou pseudo','nickname',32,profile?.nickname||'')+select('Commune préférée','city',cities,profile?.city||0)+'<button class="action">'+(profile?'Enregistrer les modifications':'Créer mon profil')+'</button></form><small role="status" id="saved"></small>'+(profile?link('Explorer '+cities[profile.city],'myCity()')+' '+link('Supprimer le profil','askDelete()'):''))+'<hr>'+stats()+'<h3>Espace commerçant</h3><p>Gère ton commerce et les retraits de test.</p>'+action('Gérer mes paniers','go(4)')+'</div>'
+ extra.innerHTML='<div class="sheet"><h2>'+(profile?'Bonjour '+esc(profile.nickname)+' !':'Mon profil client')+'</h2><small>'+(cloud?'Profil privé associé à ta connexion ChatGPT.':'Profil de démonstration sur cet appareil.')+'</small>'+(!ready?'<p id="load">Chargement du profil…</p>':'<form id="client">'+field('Prénom ou pseudo','nickname',32,profile?.nickname||'')+select('Commune préférée','city',cities,profile?.city||0)+'<label class="tick"><input name="accepted" type="checkbox" required>Je participe au pilote sans transaction réelle.</label><button class="action">'+(profile?'Enregistrer les modifications':'Créer mon profil')+'</button></form><small role="status" id="saved"></small>'+(profile?link('Explorer '+cities[profile.city],'myCity()')+' '+link('Supprimer le profil','askDelete()'):''))+'<hr>'+stats()+'<h3>Espace commerçant</h3><p>Gère ton commerce et les retraits de test.</p>'+action('Gérer mes paniers','go(4)')+'</div>'
+ extra.innerHTML+=box('<h3>Sur mon téléphone</h3>'+link('Installer BabiPanier','installHelp()')+link('Règles et confidentialité','rules()')+link('Choisir mon parcours','getStarted()'))
  if(cloudError){$('#client').innerHTML=link('Profil indisponible · Réessayer','location.reload()');return}
- if(ready)$('#client').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);changeProfile({nickname:f.get('nickname').trim(),city:+f.get('city')})}
+ if(ready)$('#client').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);changeProfile({nickname:f.get('nickname').trim(),city:+f.get('city'),acceptPilot:f.get('accepted')==='on'})}
 }
 function myCity(){go(0);$('#city').value=cities[profile.city];render()}
 function askDelete(){show('<div class="body"><h2>Supprimer ton profil ?</h2>Ton pseudo et ta commune seront effacés. Tes commandes de test et ton commerce seront conservés.'+action('Supprimer le profil','dialog.close();changeProfile(null)')+'</div>')}
@@ -608,6 +685,7 @@ async function changeProfile(value){
  try{
  if(cloud)profile=await clientAPI(value)
  else{profile=value;save('user'+person,value)}
+ if(value&&afterProfile!==null&&page===3){const dest=afterProfile;afterProfile=null;go(dest);toast('Profil créé. Bienvenue !');return}
  if(page===3){account();$('#saved').textContent=value?'Profil enregistré.':'Profil supprimé.'}
  }catch{if($('#saved'))$('#saved').textContent='Enregistrement impossible. Réessaie.'}
 }
@@ -637,6 +715,9 @@ $('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'
 $('#q').oninput=$('#city').onchange=$('#sort').onchange=render
 request();if(cloud)initProfile()
 if(typeof window!=='undefined'){
+ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{$('#warning').textContent='Installation indisponible. Le site reste accessible dans ton navigateur.'})
+ window.addEventListener('offline',()=>toast('Hors connexion. Vérifie tes paniers avant de réessayer.'))
+ window.addEventListener('online',refresh)
  window.setInterval(refresh,20000)
  window.addEventListener('focus',refresh)
  window.addEventListener('storage',e=>{if(e.key==='bp21pilot')refresh()})
