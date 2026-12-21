@@ -1,0 +1,113 @@
+const cities='Cocody Marcory Yopougon Plateau Treichville Abobo Adjamé Attécoubé Koumassi Port-Bouët'.split(' ');
+const seed=[
+['Douceurs du matin','Boulangerie du quartier',0,1,1500,4500,16,0,'Croissants et pains au chocolat'],
+['Poulet braisé & attiéké','Saveurs de Babi',0,2,2500,6000,19,1,'Poulet grillé, attiéké et crudités'],
+['Panier du marché','Le Verger',0,3,2000,5000,17,2,'Mangues, bananes et ananas'],
+['Légumes de saison','Chez Aya',1,3,1200,3000,17,3,'Tomates, carottes et poivrons'],
+['Pains du fournil','Pain doré',2,1,1000,2500,18,4,'Baguettes et pains de campagne'],
+['Alloco à partager','La Pause',3,2,1200,3000,15,5,'Bananes plantains frites et sauce pimentée'],
+['Fruits tropicaux','Marché du soir',4,3,1800,4500,18,2,'Papaye et ananas'],
+['Goûter surprise','Le Petit Four',5,1,1000,2500,16,0,'Viennoiseries assorties'],
+['Panier maraîcher','Les Jardins',6,3,1500,3000,17,3,'Légumes frais variés'],
+['Alloco du soir','Le Maquis',7,2,1000,2000,19,5,'Plantains et piment à part'],
+['Pain à partager','Four du Sud',8,1,900,1800,18,4,'Pains assortis'],
+['Poulet du littoral','Côté plage',9,2,2000,5000,19,1,'Poulet et attiéké']
+].map(([name,shop,c,k,p,old,h,img,desc],id)=>({name,shop,city:cities[c],k,p,old,h,img,desc,id}));
+function initial(){
+ return {next:100,shops:[],offers:seed.map(a=>({...a,sid:0,qty:4,open:true})),sales:[],fee:15}
+}
+function available(s,a){return a.qty-s.sales.filter(o=>o.aid===a.id&&o.status!=='cancelled').length}
+function check(ok,msg='Action non autorisée.'){if(!ok)throw new Error(msg)}
+function change(s,b,user,admin){
+ const shop=s.shops.find(x=>x.owner===user)
+ const a=s.offers.find(x=>x.id===b.id)
+ const o=s.sales.find(x=>x.id===b.id)
+ const active=x=>!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok')
+ const owns=x=>x&&(x.sid===0?admin:shop?.id===x.sid)
+ const num=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max
+ const str=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max
+ switch(b.op){
+ case 'apply':
+  check(!shop&&str(b.name,40)&&str(b.area,50)&&num(b.city,0,9),'Vérifie les informations du commerce.')
+  s.shops.push({id:s.next++,owner:user,status:'pending',name:b.name.trim(),area:b.area.trim(),city:b.city});break
+ case 'review':{
+  const m=s.shops.find(x=>x.id===b.id)
+  check(admin&&m&&['ok','paused','refused'].includes(b.status))
+  m.status=b.status;break}
+ case 'publish':
+  check(shop?.status==='ok')
+  check(str(b.name,48)&&str(b.desc,120)&&num(b.p,1,999998)&&num(b.old,b.p+1,999999)&&num(b.qty,1,99)&&num(b.img,0,5)&&num(b.k,1,3)&&num(b.h,8,22),'Vérifie le prix réduit, le stock et le contenu.')
+  s.offers.unshift({id:s.next++,sid:shop.id,name:b.name,desc:b.desc,shop:shop.name,area:shop.area,city:cities[shop.city],p:b.p,old:b.old,qty:b.qty,img:b.img,k:b.k,h:b.h,open:true});break
+ case 'pause':check(a&&owns(a)&&active(a));a.open=!a.open;break
+ case 'fee':check(admin&&num(b.fee,0,30),'Choisis un taux entre 0 et 30 %.');s.fee=b.fee;break
+ case 'reserve':
+  check(a&&a.open&&active(a)&&available(s,a)>0,'Panier indisponible. Actualise le catalogue.')
+  check(num(b.method,0,4)&&!s.sales.some(x=>x.client===user&&x.aid===a.id&&x.status==='waiting'),'Déjà réservé.')
+  s.sales.unshift({id:s.next++,aid:a.id,sid:a.sid,client:user,method:b.method,code:crypto.randomUUID().slice(0,8).toUpperCase(),amount:a.p,fee:Math.round(a.p*s.fee/100),status:'waiting',time:Date.now(),attempts:0});break
+ case 'cancel':check(o&&o.status==='waiting'&&(o.client===user||owns(o)||admin));o.status='cancelled';break
+ case 'pickup':
+  check(o&&owns(o)&&active(o)&&o.status==='waiting','Retrait indisponible.')
+  check(o.attempts<5,'Trop d’essais. Annule puis renouvelle la réservation.')
+  if(o.code!==b.code){o.attempts++;return 'Code incorrect. Il reste '+(5-o.attempts)+' essai(s).'}
+  o.status='picked';break
+ case 'rate':check(o&&o.client===user&&o.status==='picked'&&num(b.rating,1,5));o.rating=b.rating;break
+ case 'report':check(o&&o.client===user&&str(b.issue,180));o.issue=b.issue;o.resolved=false;break
+ case 'resolve':check(admin&&o?.issue);o.resolved=true;break
+ default:throw Error('Action inconnue.')
+ }
+}
+function view(s,user,admin){
+ const shop=s.shops.find(x=>x.owner===user)
+ const own=s.sales.filter(x=>x.client===user)
+ const pro=x=>x.sid===0?admin:x.sid===shop?.id
+ const clean=({code,client,attempts,...x})=>x
+ return {admin,fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
+ offers:s.offers.map(x=>{
+ const visible=x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
+ const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
+ return {...x,visible,left:available(s,x),stars:rated.length?(rated.reduce((t,o)=>t+o.rating,0)/rated.length).toFixed(1):null}
+ }).filter(x=>admin||x.visible||pro(x)||own.some(o=>o.aid===x.id)),
+ own:own.map(o=>({...clean(o),code:o.status==='waiting'?o.code:null})),
+ pro:s.sales.filter(pro).map(o=>{const {issue,...row}=clean(o);return row}),
+ all:admin?s.sales.map(clean):[]}
+}
+
+// Adaptateur réservé à l’hébergement privé Sites, derrière son authentification.
+export default {
+ async fetch(req,env) {
+  const url=new URL(req.url)
+  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
+  if(url.pathname==='/') return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
+  const owner=req.headers.get('oai-authenticated-user-id')
+  if(url.pathname==='/api/pilot'){
+   if(!owner)return new Response(null,{status:401,headers})
+   const email=req.headers.get('oai-authenticated-user-email')||''
+   const admin=Boolean(email&&email.toLowerCase()===env.PILOT_OWNER)
+   if(req.method!=='GET'&&(req.method!=='POST'||req.headers.get('origin')!==url.origin||req.headers.get('content-type')!=='application/json'))return new Response(null,{status:403,headers})
+   const row=await env.DB.prepare('SELECT rev,payload FROM pilot WHERE id=1').first()
+   const s=row?JSON.parse(row.payload):initial()
+   let error
+   if(req.method==='POST'){
+    const body=await req.json().catch(()=>null)
+    if(!body||body.rev!==(row?.rev||0))return Response.json({error:'Le stock a changé. Actualise puis réessaie.'},{status:409,headers})
+    try{error=change(s,body,owner,admin)}catch(e){return Response.json({error:e.message},{status:400,headers})}
+    const result=await env.DB.prepare('INSERT INTO pilot(id,rev,payload) VALUES(1,1,?) ON CONFLICT(id) DO UPDATE SET rev=rev+1,payload=excluded.payload WHERE rev=?').bind(JSON.stringify(s),body.rev).run()
+    if(!result.meta.changes)return Response.json({error:'Modification simultanée. Actualise puis réessaie.'},{status:409,headers})
+   }
+   return Response.json({...view(s,owner,admin),rev:(row?.rev||0)+(req.method==='POST'?1:0),error},{headers})
+  }
+  if(url.pathname!=='/api/client')return new Response(null,{status:404})
+  if(!owner)return new Response(null,{status:401,headers})
+  const json=x=>Response.json(x,{headers})
+  if(req.method==='GET')return json(await env.DB.prepare('SELECT nickname, city FROM clients WHERE owner=?').bind(owner).first())
+  if(req.method!=='POST'||req.headers.get('origin')!==url.origin||req.headers.get('content-type')!=='application/json')return new Response(null,{status:403,headers})
+  const body=await req.json().catch(()=>null)
+  if(body?.remove===true){
+    await env.DB.prepare('DELETE FROM clients WHERE owner=?').bind(owner).run()
+    return json(null)
+  }
+  if(typeof body?.nickname!=='string'||!body.nickname.trim()||body.nickname.length>32||!Number.isInteger(body.city)||body.city<0||body.city>9)return new Response(null,{status:400,headers})
+  await env.DB.prepare('INSERT INTO clients(owner,nickname,city) VALUES(?,?,?) ON CONFLICT(owner) DO UPDATE SET nickname=excluded.nickname,city=excluded.city').bind(owner,body.nickname.trim(),String(body.city)).run()
+  return json({nickname:body.nickname.trim(),city:String(body.city)})
+ }
+}
