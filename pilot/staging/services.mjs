@@ -40,12 +40,24 @@ export function invoices(db,wave,readOrder){
    if(!result.meta.changes){
     const row=await find(uid,id)
     requireOk(row&&row.status==='pending'&&row.amount===o.amount&&row.charge===o.charge)
+    requireOk(row.url)
     return row.url
    }
    // Résultat réseau incertain : garder opening pour réconciliation, sans second débit.
    const {session,url}=await wave.prepare({...o,reference})
    requireOk((await stmt("UPDATE invoices SET session=?,url=?,status='pending' WHERE reference=? AND status='opening'",session,url,reference).run()).meta.changes)
    return url
+  },
+  // Intervention interne après une réponse perdue. Ne jamais recréer la session.
+  async recover(uid,id,session){
+   const row=await find(uid,id)
+   requireOk(row&&row.status==='opening'&&!row.session)
+   const result=await wave.reconcile(row,session)
+   requireOk(['paid','pending','failed'].includes(result.state))
+   requireOk(result.state!=='paid'||result.transaction)
+   const saved=await stmt("UPDATE invoices SET session=?,status=?,transaction_id=? WHERE reference=? AND status='opening' AND session IS NULL",session,result.state,result.transaction||null,row.reference).run()
+   requireOk(saved.meta.changes)
+   return result.state
   },
   async reconcile(uid,id){
    const row=await find(uid,id)

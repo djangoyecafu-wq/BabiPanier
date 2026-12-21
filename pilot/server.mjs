@@ -65,7 +65,14 @@ function change(s,b,user,admin,permission=null){
  const num=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max
  const str=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max
  switch(b.op){
- case 'examples':check(admin&&typeof b.hide==='boolean');s.hideExamples=b.hide;break
+ case 'rehearsal':
+  check(admin&&typeof b.enabled==='boolean')
+  if(b.enabled&&!s.rehearsal){
+   check(s.offers.some(x=>x.sid&&active(x)&&x.open&&!x.blocked&&!slotClosed(x)&&available(s,x)>0),'Publie d’abord une offre partenaire disponible.')
+   s.previousHide=!!s.hideExamples;s.hideExamples=true;s.rehearsal=true
+  }else if(!b.enabled&&s.rehearsal){s.hideExamples=s.previousHide;s.rehearsal=false}
+  break
+ case 'examples':check(!s.rehearsal&&admin&&typeof b.hide==='boolean');s.hideExamples=b.hide;break
  case 'clubCode':case 'joinClub':case 'reward':clubAction(s,b,user);break
  case 'favorite':{
   check(a?.sid||!s.hideExamples)
@@ -113,6 +120,7 @@ function change(s,b,user,admin,permission=null){
  case 'pause':check(a&&owns(a)&&active(a));a.open=!a.open;break
  case 'fee':check(admin&&num(b.fee,0,30),'Choisis un taux entre 0 et 30 %.');s.fee=b.fee;break
  case 'reserve':{
+  if(s.rehearsal)check(a?.sid&&b.method===0&&!b.express,'Répétition privée · retrait simulé uniquement.')
   check(a?.sid||!s.hideExamples,'Les exemples sont désactivés.')
   check(!a?.sid||a.sid!==shop?.id,'Utilise un profil client distinct pour tester ton propre commerce.')
   const count=b.count??1,express=b.express===true
@@ -153,7 +161,7 @@ function view(s,user,admin){
  const own=s.sales.filter(x=>x.client===user)
  const pro=x=>x.sid===0?admin:x.sid===shop?.id
  const clean=({code,client,attempts,spot,...x})=>x
- return {admin,hideExamples:!!s.hideExamples,club:memberSummary(s,user),favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
+ return {admin,rehearsal:!!s.rehearsal,hideExamples:!!s.hideExamples,club:memberSummary(s,user),favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
  offers:s.offers.map(x=>{
  const visible=(!s.hideExamples||!!x.sid)&&!x.blocked&&!slotClosed(x)&&x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
  const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
