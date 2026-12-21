@@ -1,5 +1,5 @@
 {
- "name":"babipanier-pilote","version":"7.3.0","private":true,
+ "name":"babipanier-pilote","version":"8.0.0","private":true,
  "engines":{"node":">=22"},
  "scripts":{"build":"node build.mjs","ios":"npm run build && cap add ios && cap sync ios","android":"npm run build && cap add android && cap sync android","sync":"npm run build && cap sync"},
  "dependencies":{"@capacitor/core":"8.0.0","@capacitor/android":"8.0.0","@capacitor/ios":"8.0.0"},

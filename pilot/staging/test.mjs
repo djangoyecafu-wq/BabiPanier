@@ -50,3 +50,18 @@ await ledger.create(uid,'b')
 Object.assign(data,{payment_status:'succeeded',checkout_status:'complete',transaction_id:'demo1'})
 await assert.rejects(ledger.reconcile(uid,'b'))
 console.log('Sessions SMS, expiration, anti-rejeu et registre Wave vérifiés sans réseau')
+const interrupted=invoices(db,{async prepare(o){await wave.prepare(o);throw Error('Interruption de test')},reconcile:wave.reconcile},async()=>({uid,amount:2000,charge:1000,method:'wave',status:'held'}))
+await assert.rejects(interrupted.create(uid,'c'))
+const created=calls
+await assert.rejects(interrupted.create(uid,'c'))
+await assert.rejects(interrupted.recover(uid,'c','cos-other'))
+const original=data.amount
+data.amount='1'
+await assert.rejects(interrupted.recover(uid,'c',data.id))
+data.amount=original
+assert.equal(await interrupted.recover(uid,'c',data.id),'pending')
+await assert.rejects(interrupted.recover(uid,'c',data.id))
+Object.assign(data,{payment_status:'succeeded',checkout_status:'complete',transaction_id:'demo3'})
+assert.equal(await interrupted.reconcile(uid,'c'),'paid')
+assert.equal(calls,created)
+console.log('Wave · reprise après interruption sans seconde création OK')

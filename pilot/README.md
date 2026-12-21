@@ -113,3 +113,16 @@ Appliquer en plus la migration 0003_profile_version.sql. Le profil dispose d’u
 Le site reste privé. En plus de l’accès visiteur nominatif dans Sites, le serveur exige une adresse autorisée par PILOT_ENROLLMENT_EMAILS pour les testeurs ou un membre enregistré explicitement par le fondateur pour l’équipe. Garder les adresses de l’équipe hors de la liste des testeurs si une révocation doit couper tout accès applicatif. Retirer également les droits de visite dans Sites lors d’un départ.
 
 Depuis Admin → Gérer mon équipe, le fondateur peut enregistrer ensemble les deux adresses distinctes lorsque la liste est vide. Aucune invitation automatique. L’onglet Équipe s’ouvre pour ces membres, qui demandent ensuite une session. Le fondateur contrôle le code par téléphone avant validation. Les alertes sont internes à l’application. Une adresse enregistrée ne donne aucune autorisation financière. Les essais réalisés sous Node 24 utilisent des identités fictives. Vérifier les comptes et les appareils réels avant d’élargir le pilote.
+
+## V8 — Pré-lancement privé
+
+Dans Admin, Essai terrain affiche les indicateurs cumulés du pilote. Préparer la répétition nécessite une offre partenaire disponible. Le serveur bloque ensuite les nouvelles commandes de démonstration sur les douze exemples, la livraison et les modes Mobile Money. Les retraits sont fictifs. Terminer la répétition restaure le réglage précédent sans supprimer les commandes.
+
+Essai recommandé avec trois comptes autorisés
+
+1. Un commerçant dépose son dossier. Une personne habilitée le valide. Le commerçant publie deux paniers sur un créneau futur.
+2. Le fondateur lance la répétition. Un client réserve puis annule. Vérifier le retour du stock à deux.
+3. Réserver à nouveau, tester le refus d’un code erroné, puis faire valider le bon code au commerçant. Contrôler le reçu et la baisse du stock à un.
+4. Signaler une difficulté et vérifier son traitement par Opérations. Le fondateur contrôle le journal puis termine la répétition.
+
+Si les chiffres divergent, arrêter la répétition et conserver les références de test. Ne pas accepter de fonds. Le registre de préproduction peut reprendre une session Wave connue après une interruption en vérifiant côté serveur sa référence, sa devise et son montant. Aucune route publique de paiement. Vérifier le compte marchand et les notifications du prestataire, les remboursements, la logistique, les conditions commerciales, les appareils et les accès avant toute ouverture.
