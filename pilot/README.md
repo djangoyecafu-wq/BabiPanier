@@ -142,3 +142,7 @@ Dans le pilote privé, Admin → Prospection propose la démonstration, un messa
 ## V8.3 — Marcory
 
 La tournée privée présente cinq pistes à vérifier. Les membres habilités peuvent ouvrir la source, appeler et enregistrer une fiche. Aucun envoi automatique ni publication au catalogue. Conserver les indices des pistes déjà enregistrées.
+
+## V10 — Candidat privé
+Dans Prospection, attribuer chaque fiche à Terrain 1, Terrain 2 ou Fondateur. Ces libellés organisent le travail et ne donnent aucun droit. Les objectifs sont cumulés, les étapes déclaratives. Les deux dernières vérifications exigent une simulation du refus et un essai iPhone. Pour compter un essai, choisir Souhaite un essai, Essai terminé et la huitième étape. Une clôture sans suite remet la progression à zéro.
+Le bilan des commandes de répétition est distinct des déclarations terrain. Aucun passage automatique en production. Pas de paiement, SMS ou livraison réels.
