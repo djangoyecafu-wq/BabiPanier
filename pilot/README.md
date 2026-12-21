@@ -31,3 +31,11 @@ Depuis la racine, lancer avec Node 24 les commandes `node pilot/test.mjs`, `node
 Les profils, commandes et photos de test du pilote privé utilisent le stockage du pilote. Sur la démo statique, les essais restent locaux. Le service worker limite son cache aux icônes et au manifeste. La réservation nécessite une connexion au pilote.
 
 Les reçus, remboursements et reversements sont fictifs. Les adaptateurs Wave et Twilio Verify sont isolés du serveur et testés avec un transport factice. Avant toute ouverture, prévoir une identité vérifiée, une limitation des tentatives, un compte marchand validé, des secrets côté serveur, des notifications authentifiées, un registre transactionnel avec déduplication et rapprochement, des essais de bout en bout et une validation des conditions et de la confidentialité.
+
+## Pilote privé V5.1
+
+Le fondateur ouvre Admin → Gérer mon équipe. Deux adresses personnelles peuvent être enregistrées, avec les droits choisis sur les dossiers, les offres, le suivi et le support. Les droits ne donnent pas accès au site privé lui-même. Ne jamais donner des droits d’édition du projet ou de la base aux collaborateurs. Le site doit fournir une identité et une adresse authentifiées. La démo publique reste locale, sans gestion des comptes.
+
+Chaque collaborateur demande une session depuis Équipe. Le fondateur appelle la personne sur un numéro déjà connu, saisit les six caractères affichés par celle-ci et vérifie les droits. Demande valable dix minutes, puis huit heures de session maximum. La première validation associe le compte à son identifiant. Une modification des droits termine la session. En cas de perte du téléphone, fermer la session depuis Admin. Pour un départ, retirer le membre et son autorisation de visite sur le site.
+
+Cette approbation humaine complète la connexion de la plateforme. Elle ne garantit pas une authentification multifacteur du fournisseur, en particulier pour le fondateur. Avant ouverture, imposer la MFA auprès du fournisseur d’identité. Les droits sont recalculés à chaque requête. Les données déjà affichées peuvent rester visibles jusqu’à actualisation. Le journal conserve les 200 dernières actions enregistrées dans le pilote, sans garantie d’archivage permanent.

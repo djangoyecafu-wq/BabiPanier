@@ -135,7 +135,8 @@ const parcel=firstRun.own[0]
 assert.equal(parcel.charge,1000)
 assert.equal(parcel.amount,2000)
 assert.equal(parcel.code,null)
-assert.equal(parcel.fee,300)
+assert.equal(parcel.fee,undefined)
+assert.equal((await trial('self')).all.find(o=>o.id===parcel.id).fee,300)
 assert.equal(firstRun.offers[0].left,0)
 assert.equal((await trial('seller')).pro[0].spot,undefined)
 await trial('seller',{op:'stock',id:fresh.id,qty:1},400)
@@ -166,3 +167,76 @@ await trial('self',settlement)
 await trial('self',settlement,400)
 await trial('buyer',{nickname:'Awa',city:1},400,'admin','client')
 console.log('V5 settlement and profile controls OK')
+async function staff(user,token,body,expected=200,email=user+'@test.local'){
+ const req=new Request('https://test.local/api/pilot',{headers:{'oai-authenticated-user-id':user,'oai-authenticated-user-email':email,origin:'https://test.local','x-team-session':token.repeat(64),'content-type':'application/json'},method:body?'POST':'GET',body:body?JSON.stringify({rev,...body}):undefined})
+ const res=await worker.fetch(req,env)
+ const x=await res.json()
+ assert.equal(res.status,expected,JSON.stringify(x).slice(0,100))
+ if(res.ok)rev=x.rev
+ return x
+}
+const first={op:'member',email:'field@test.local',role:'field',rights:['shops','orders']}
+const second={op:'member',email:'ops@test.local',role:'ops',rights:['support','offers']}
+await ask('admin',{...first,rights:['fee']},400)
+await ask('admin',{...first,email:'admin@test.local'},400)
+await ask('admin',first)
+await ask('admin',first,400)
+await ask('admin',second)
+await ask('admin',{...second,email:'third@test.local'},400)
+const keys={}
+for(const [user,key] of [['field','a'],['ops','b']]){
+ const pending=await staff(user,key,{op:'access'})
+ assert(!pending.staff.active&&!pending.queue&&!pending.history)
+ const m=(await ask('admin')).team.find(m=>m.role===user)
+ keys[user]=m.id
+ const approval={op:'approveStaff',id:m.id,request:m.request,code:pending.staff.code}
+ await ask('admin',{...approval,code:'bad'},400)
+ await ask('admin',approval)
+ await ask('admin',approval,400)
+ const v=await staff(user,key)
+ assert(v.staff.active&&!v.admin&&!v.team&&!v.history&&v.fee===undefined&&!v.all.length)
+ assert(!(await staff(user,'c')).staff.active)
+ assert(!(await staff('impostor',key,null,200,user+'@test.local')).staff)
+ for(const op of [first,{op:'fee',fee:23},{op:'revoke',id:m.id},{op:'settle',id:finished.id}])await staff(user,key,op,400)
+}
+await call('newshop',{nickname:'New',city:2,acceptPilot:true})
+const pendingShop=(await ask('newshop',{op:'apply',name:'Boutique',area:'Sud',city:2})).shops[0]
+const validate={op:'review',status:'ok',id:pendingShop.id}
+await staff('ops','b',validate,400)
+await staff('field','a',validate)
+await staff('field','a',{...validate,status:'paused'},400)
+await trial('buyer',{op:'report',id:finished.id,issue:'Test équipe'})
+const resolve={op:'resolve',id:finished.id}
+const q=(await staff('field','a')).queue.find(o=>o.id===finished.id)
+for(const name of ['fee','code','amount','issue','client','spot','method'])assert(!(name in q))
+await staff('field','a',resolve,400)
+await staff('ops','b',resolve)
+const holdOffer={op:'hold',id:fresh.id,reason:'Test'}
+await staff('ops','b',holdOffer)
+await staff('ops','b',{op:'release',id:fresh.id})
+const stale=rev
+await ask('admin',{...first,id:keys.field,rights:['orders']})
+await staff('field','a',{...validate,rev:stale},409)
+assert(!(await staff('field','a')).staff.active)
+const journal=await ask('admin',{op:'revoke',id:keys.ops})
+assert(journal.history.some(x=>x.actor===second.email&&x.action==='resolve'))
+assert(!(await staff('ops','b')).staff)
+await staff('ops','b',holdOffer,400)
+console.log('V5.1 · droits, sessions distinctes, contrôles financiers, révocation, conflit et journal OK')
+const realTime=Date.now
+const pending2=await staff('field','a',{op:'access'})
+const req2=(await ask('admin')).team[0].request
+Date.now=()=>realTime()+601000
+await ask('admin',{op:'approveStaff',request:req2,id:keys.field,code:pending2.staff.code},400)
+const pending3=await staff('field','a',{op:'access'})
+const req3=(await ask('admin')).team[0].request
+await ask('admin',{op:'approveStaff',request:req3,id:keys.field,code:pending3.staff.code})
+assert.deepEqual((await staff('field','a')).staff.rights,['orders'])
+Date.now=()=>realTime()+9*3600000
+assert(!(await staff('field','a')).staff.active)
+Date.now=realTime
+await ask('admin',{op:'endStaff',request:req3,id:keys.field})
+await staff('field','a',{op:'access'})
+await staff('field','a',{op:'logoutStaff'})
+assert(!(await ask('admin')).team[0].request)
+console.log('V5.1 · expiration à 10 min et 8 h, fermeture et annulation OK')
