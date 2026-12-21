@@ -39,3 +39,23 @@ Le fondateur ouvre Admin → Gérer mon équipe. Deux adresses personnelles peuv
 Chaque collaborateur demande une session depuis Équipe. Le fondateur appelle la personne sur un numéro déjà connu, saisit les six caractères affichés par celle-ci et vérifie les droits. Demande valable dix minutes, puis huit heures de session maximum. La première validation associe le compte à son identifiant. Une modification des droits termine la session. En cas de perte du téléphone, fermer la session depuis Admin. Pour un départ, retirer le membre et son autorisation de visite sur le site.
 
 Cette approbation humaine complète la connexion de la plateforme. Elle ne garantit pas une authentification multifacteur du fournisseur, en particulier pour le fondateur. Avant ouverture, imposer la MFA auprès du fournisseur d’identité. Les droits sont recalculés à chaque requête. Les données déjà affichées peuvent rester visibles jusqu’à actualisation. Le journal conserve les 200 dernières actions enregistrées dans le pilote, sans garantie d’archivage permanent.
+
+## Pilote V7
+
+Les évolutions de la V5.2 à la V7 sont regroupées sur une seule branche issue de la V5.1. Le pilote conserve la même base. Les tables supplémentaires de staging sont réservées à des tests isolés.
+
+- V5.2. Les clients voient le statut de chaque offre, le montant économisé hors livraison et des filtres rapides. Le fondateur peut masquer les exemples dans Admin. Cette action est réversible et bloque aussi la réservation des exemples côté serveur. Les commandes passées restent visibles.
+- V5.3. Les profils privés reposent toujours sur la connexion de la plateforme. Le module séparé staging/services.mjs prépare une identité par téléphone, la vérification d’un code à usage unique et un cookie limité à une heure. Il exige un limiteur externe. Aucune inscription publique, aucun envoi de SMS. Prévoir des routes protégées, des contrôles d’origine, les durées de conservation, la suppression des données et la vérification du fournisseur avant activation.
+- V5.4. Le registre de test Wave déduplique les commandes et les transactions et compare la réponse du prestataire au montant attendu. La fonction de lecture de commande doit provenir d’un service serveur avec réservation de stock. Aucun branchement au panier réel. Il reste à gérer les notifications authentifiées, les expirations de stock, les annulations, les remboursements et les incidents de rapprochement avant tout encaissement. La table invoices ne déclenche aucun versement.
+- V5.5. Le code de parrainage s’échange entre deux profils déjà autorisés au pilote. Un point pour chacun au premier retrait du filleul, une seule fois. Un badge fictif coûte cinq points. Les alertes filtrent les offres dans la cloche du navigateur. Les préférences sont stockées sur l’appareil. Aucun push externe.
+- V6. Le répertoire mobile prépare une démonstration locale Capacitor pour iOS et Android. Depuis mobile, npm run build crée les ressources sans accès réseau. Une fois les dépendances disponibles, npm run android et npm run ios génèrent les projets sur des machines équipées des SDK. Vérifier les appareils et les liens externes, personnaliser les icônes et les identifiants, signer et valider avant distribution. Ne jamais présenter cette démo comme le pilote synchronisé.
+- V7. Le modèle de régression compare trois à sept créneaux antérieurs du même commerce et de la même catégorie par proximité du prix, du nom, de l’heure et du jour de semaine. Il estime les quantités récupérées, sans mesurer la demande perdue à rupture. Il exclut les offres bloquées et masquées. Évaluer l’erreur sur des ventes réelles futures avant de s’appuyer sur ces estimations. Les exemples fictifs restent séparés de l’historique.
+
+Tests depuis la racine avec Node 24
+
+    node pilot/test.mjs
+    node pilot/test-ui.cjs
+    node pilot/test-adapters.mjs
+    node pilot/staging/test.mjs
+    node pilot/build.mjs
+    node mobile/build.mjs

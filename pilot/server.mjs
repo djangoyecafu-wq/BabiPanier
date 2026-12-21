@@ -27,6 +27,35 @@ function units(orders){return orders.reduce((n,o)=>n+(o.count||1),0)}
 function shipping(a,zone){return a.city===cities[zone]?1000:1500}
 function available(s,a){return a.qty-units(s.sales.filter(o=>o.aid===a.id&&o.status!=='cancelled'))}
 function check(ok,msg='Action non autorisée.'){if(!ok)throw new Error(msg)}
+function memberSummary(s,user){
+ const people=s.club||[],me=people.find(p=>p.user===user)
+ const done=new Set(s.sales.filter(o=>o.status==='picked').map(o=>o.client))
+ const referred=people.filter(p=>p.parent===user&&done.has(p.user)).length
+ const earned=units(s.sales.filter(o=>o.client===user&&o.status==='picked'))+referred+Number(!!me?.parent&&done.has(user))
+ return {code:me?.code,linked:!!me?.parent,referred,earned,used:me?.used||0,canJoin:!me?.parent&&!done.has(user)&&!people.some(p=>p.parent===user)}
+}
+function clubAction(s,b,user){
+ const people=s.club??=[]
+ let me=people.find(p=>p.user===user)
+ const status=memberSummary(s,user)
+ if(b.op==='joinClub'){
+  const parent=people.find(p=>p.code===b.code)
+  check(status.canJoin&&parent&&parent!==me,'Code invalide ou parrainage déjà utilisé.')
+  if(!me)people.push(me={user})
+  me.parent=parent.user
+ }else if(b.op==='clubCode'){
+  check(!me?.code)
+  const code='BP'+crypto.randomUUID().replaceAll('-','').slice(0,10).toUpperCase()
+  check(!people.some(p=>p.code===code))
+  if(!me)people.push(me={user})
+  me.code=code
+ }else{
+  check(status.earned-status.used>=5,'Solde insuffisant.')
+  if(!me)people.push(me={user})
+  me.used=status.used+5
+ }
+}
+
 function change(s,b,user,admin){
  const shop=s.shops.find(x=>x.owner===user)
  const a=s.offers.find(x=>x.id===b.id)
@@ -36,7 +65,10 @@ function change(s,b,user,admin){
  const num=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max
  const str=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max
  switch(b.op){
+ case 'examples':check(admin&&typeof b.hide==='boolean');s.hideExamples=b.hide;break
+ case 'clubCode':case 'joinClub':case 'reward':clubAction(s,b,user);break
  case 'favorite':{
+  check(a?.sid||!s.hideExamples)
   check(a&&active(a)&&a.open&&!a.blocked&&!slotClosed(a))
   s.favorites=s.favorites||[]
   const found=s.favorites.some(x=>x.uid===user&&x.id===a.id)
@@ -80,6 +112,7 @@ function change(s,b,user,admin){
  case 'pause':check(a&&owns(a)&&active(a));a.open=!a.open;break
  case 'fee':check(admin&&num(b.fee,0,30),'Choisis un taux entre 0 et 30 %.');s.fee=b.fee;break
  case 'reserve':{
+  check(a?.sid||!s.hideExamples,'Les exemples sont désactivés.')
   const count=b.count??1,express=b.express===true
   check(a&&!a.blocked&&!slotClosed(a)&&a.open&&active(a)&&num(count,1,5)&&available(s,a)>=count,'Quantité indisponible. Actualise le catalogue.')
   check(num(b.method,0,4)&&!s.sales.some(x=>x.client===user&&x.aid===a.id&&x.status==='waiting'),'Déjà réservé.')
@@ -118,9 +151,9 @@ function view(s,user,admin){
  const own=s.sales.filter(x=>x.client===user)
  const pro=x=>x.sid===0?admin:x.sid===shop?.id
  const clean=({code,client,attempts,spot,...x})=>x
- return {admin,favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
+ return {admin,hideExamples:!!s.hideExamples,club:memberSummary(s,user),favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
  offers:s.offers.map(x=>{
- const visible=!x.blocked&&!slotClosed(x)&&x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
+ const visible=(!s.hideExamples||!!x.sid)&&!x.blocked&&!slotClosed(x)&&x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
  const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
  return {...x,blocked:(admin||pro(x))?x.blocked:!!x.blocked,expired:slotClosed(x),visible,left:available(s,x),stars:rated.length?(rated.reduce((t,o)=>t+o.rating,0)/rated.length).toFixed(1):null}
  }).filter(x=>admin||x.visible||pro(x)||own.some(o=>o.aid===x.id)),
@@ -289,7 +322,7 @@ export default {
     if(Number(req.headers.get('content-length'))>500000)return Response.json({error:'Envoi trop volumineux.'},{status:413,headers})
     const body=await req.json().catch(()=>null)
     if(!body||body.rev!==(row?.rev||0))return Response.json({error:'Le stock a changé. Actualise puis réessaie.'},{status:409,headers})
-    if(!founder&&['apply','publish','relist','reserve'].includes(body.op)){
+    if(!founder&&['apply','publish','relist','reserve','clubCode','joinClub','reward'].includes(body.op)){
      const account=await env.DB.prepare('SELECT nickname FROM clients WHERE owner=?').bind(owner).first()
      if(!account)return Response.json({error:'Crée ton profil avant de continuer.'},{status:403,headers})
     }

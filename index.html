@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07553e"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BabiPanier"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png">
 <title>BabiPanier • Abidjan</title>
@@ -93,12 +93,27 @@ dialog{max-height:88dvh}.body{padding:20px 20px max(24px,env(safe-area-inset-bot
 @media(max-width:360px){.plan{height:auto;display:grid;grid-template-columns:1fr 1fr;padding:6px;gap:6px}.plan button{position:static;transform:none}}
 .dispatch{border:0;margin:16px 0;padding:0;min-width:0}.dispatch legend{font-weight:700}.dispatch label{margin:8px 0;padding:12px;gap:8px;border-radius:14px;cursor:pointer}.dispatch label:has(input:checked){background:#eff8ed;border-color:#117350}.dispatch input{width:18px;min-height:18px;accent-color:#076447;flex-shrink:0}.dispatch span{font-size:14px;flex:1;font-weight:700}.dispatch small,.dispatch em{font-size:12px;margin:2px 0;font-weight:500}.dispatch em{color:#96501b;font-weight:700;text-align:right;max-width:85px}.delivery{padding:14px;border:1px solid #f4e0c3;background:#fff9ef;border-radius:16px;margin:12px 0}.delivery b{color:#92400c;font-size:16px}.track{display:flex;padding:0;list-style:none}.track li{flex:1;text-align:center;font-size:11px;color:#68685e;border-top:4px solid #dcded4;padding:8px 2px}.track li.reached{color:#07553e;border-color:#16825b;font-weight:700}#basketForm .field select{font-size:16px}
 .stub{background:#fffcf2;border-radius:16px;padding:16px;margin:12px 0;border:1px dashed #cbbf99}.stub hr{border:0;border-top:1px dashed #cbbf99}.stub .row{padding-block:8px}.stub .row b{font-size:16px}.sheet p,.body p{line-height:1.45}#extras .sheet{margin-bottom:14px}#entry button,.body .action,.sheet .action{min-height:48px}footer .link{margin:0 6px}
-</style>
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #af510e;outline-offset:3px}
+#switch{min-width:0}#switch button{min-width:0}.controls{flex-wrap:wrap}
+#switch button,#cats button,nav button{min-height:44px}
+#search input{cursor:text}#search:focus-within{box-shadow:0 0 0 2px #06764d}
+#search input:focus{outline:none}
+#shortlist{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 10px}
+#shortlist button{border-radius:14px;min-height:44px;background:#e4f2e9;color:#064c38;padding:0 14px;white-space:nowrap;font-size:13px;font-weight:650}
+#shortlist button[aria-pressed=true]{background:#064c38;color:white}
+#shortlist button:last-child{background:#ffead6;color:#783909}
+#shortlist:empty{display:none}.saving{font-size:12px;font-weight:650;color:#05603f;background:#e4f4e9;padding:5px 9px;border-radius:10px;display:inline-block;margin-top:8px}
+#list article{overflow:hidden}.pic{position:relative}.pic .origin{background:#143c30ed;position:absolute;bottom:10px;left:12px;color:#fff;font-size:11px;padding:5px 10px;border-radius:12px;font-weight:600}
+#heading{font-size:clamp(16px,4.7vw,22px)}#sort{max-width:36vw}#extras .sheet{margin-bottom:15px}
+@media(max-width:390px){.controls{gap:4px}.tools button{padding:0 5px;font-size:11px}#switch button{padding:0 5px;font-size:12px}.shortcuts{flex-wrap:wrap}.info .row{flex-wrap:wrap}}
+@media(prefers-reduced-motion:no-preference){button:active{transform:scale(.98)}dialog[open]{animation:enter .2s ease-out}@keyframes enter{from{opacity:.5;translate:0 10px}}}
+</style></head><body>
 <header><strong id="brand">Babi<span>Panier</span></strong><select id="city" aria-label="Commune"><option value="">Tout Abidjan</option></select></header>
-<div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · PILOTE V5</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button></section>
+<div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · V7 · ESSAI</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button></section>
 <label id="search"><input id="q" type="search" placeholder="Panier, commerce, commune…" aria-label="Rechercher"></label><div class="shortcuts"><button id="near" onclick="locate()">Autour de moi</button><button class="mini" onclick="cityMap()">Carte</button><button id="filterBtn" class="mini" onclick="filters()">Filtres</button><button class="mini" aria-label="Actualiser" onclick="request(null,'Catalogue actualisé')">↻</button></div><div role="status" id="notice"></div><div id="cats"></div></div>
 <div class="row"><h2 id="heading" aria-live="polite"></h2><select id="sort" aria-label="Trier"><option>Suggestions</option><option>Prix croissant</option><option>Retrait tôt</option><option disabled>Distance</option></select></div>
-<div id="extras"></div><div id="list"></div></main><footer><button class="link" onclick="getStarted()">Premiers pas</button><button class="link" onclick="installHelp()">Installer</button><button class="link" onclick="rules()">Confidentialité</button><br>Offres fictives · Visuels IA ou commerçants<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
+<div id="shortlist"></div><div id="extras"></div><div id="list"></div></main><footer><button class="link" onclick="getStarted()">Premiers pas</button><button class="link" onclick="installHelp()">Installer</button><button class="link" onclick="rules()">Confidentialité</button><br>Offres de test · Visuels IA ou commerçants<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
 <script>
 const $=s=>document.querySelector(s),icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
 const heart=icon('M12 21 3 12C-2 5 7 0 12 7C17 0 26 5 21 12Z');
@@ -141,6 +156,35 @@ function units(orders){return orders.reduce((n,o)=>n+(o.count||1),0)}
 function shipping(a,zone){return a.city===cities[zone]?1000:1500}
 function available(s,a){return a.qty-units(s.sales.filter(o=>o.aid===a.id&&o.status!=='cancelled'))}
 function check(ok,msg='Action non autorisée.'){if(!ok)throw new Error(msg)}
+function memberSummary(s,user){
+ const people=s.club||[],me=people.find(p=>p.user===user)
+ const done=new Set(s.sales.filter(o=>o.status==='picked').map(o=>o.client))
+ const referred=people.filter(p=>p.parent===user&&done.has(p.user)).length
+ const earned=units(s.sales.filter(o=>o.client===user&&o.status==='picked'))+referred+Number(!!me?.parent&&done.has(user))
+ return {code:me?.code,linked:!!me?.parent,referred,earned,used:me?.used||0,canJoin:!me?.parent&&!done.has(user)&&!people.some(p=>p.parent===user)}
+}
+function clubAction(s,b,user){
+ const people=s.club??=[]
+ let me=people.find(p=>p.user===user)
+ const status=memberSummary(s,user)
+ if(b.op==='joinClub'){
+  const parent=people.find(p=>p.code===b.code)
+  check(status.canJoin&&parent&&parent!==me,'Code invalide ou parrainage déjà utilisé.')
+  if(!me)people.push(me={user})
+  me.parent=parent.user
+ }else if(b.op==='clubCode'){
+  check(!me?.code)
+  const code='BP'+crypto.randomUUID().replaceAll('-','').slice(0,10).toUpperCase()
+  check(!people.some(p=>p.code===code))
+  if(!me)people.push(me={user})
+  me.code=code
+ }else{
+  check(status.earned-status.used>=5,'Solde insuffisant.')
+  if(!me)people.push(me={user})
+  me.used=status.used+5
+ }
+}
+
 function change(s,b,user,admin){
  const shop=s.shops.find(x=>x.owner===user)
  const a=s.offers.find(x=>x.id===b.id)
@@ -150,7 +194,10 @@ function change(s,b,user,admin){
  const num=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max
  const str=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max
  switch(b.op){
+ case 'examples':check(admin&&typeof b.hide==='boolean');s.hideExamples=b.hide;break
+ case 'clubCode':case 'joinClub':case 'reward':clubAction(s,b,user);break
  case 'favorite':{
+  check(a?.sid||!s.hideExamples)
   check(a&&active(a)&&a.open&&!a.blocked&&!slotClosed(a))
   s.favorites=s.favorites||[]
   const found=s.favorites.some(x=>x.uid===user&&x.id===a.id)
@@ -194,6 +241,7 @@ function change(s,b,user,admin){
  case 'pause':check(a&&owns(a)&&active(a));a.open=!a.open;break
  case 'fee':check(admin&&num(b.fee,0,30),'Choisis un taux entre 0 et 30 %.');s.fee=b.fee;break
  case 'reserve':{
+  check(a?.sid||!s.hideExamples,'Les exemples sont désactivés.')
   const count=b.count??1,express=b.express===true
   check(a&&!a.blocked&&!slotClosed(a)&&a.open&&active(a)&&num(count,1,5)&&available(s,a)>=count,'Quantité indisponible. Actualise le catalogue.')
   check(num(b.method,0,4)&&!s.sales.some(x=>x.client===user&&x.aid===a.id&&x.status==='waiting'),'Déjà réservé.')
@@ -232,9 +280,9 @@ function view(s,user,admin){
  const own=s.sales.filter(x=>x.client===user)
  const pro=x=>x.sid===0?admin:x.sid===shop?.id
  const clean=({code,client,attempts,spot,...x})=>x
- return {admin,favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
+ return {admin,hideExamples:!!s.hideExamples,club:memberSummary(s,user),favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
  offers:s.offers.map(x=>{
- const visible=!x.blocked&&!slotClosed(x)&&x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
+ const visible=(!s.hideExamples||!!x.sid)&&!x.blocked&&!slotClosed(x)&&x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
  const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
  return {...x,blocked:(admin||pro(x))?x.blocked:!!x.blocked,expired:slotClosed(x),visible,left:available(s,x),stars:rated.length?(rated.reduce((t,o)=>t+o.rating,0)/rated.length).toFixed(1):null}
  }).filter(x=>admin||x.visible||pro(x)||own.some(o=>o.aid===x.id)),
@@ -253,8 +301,72 @@ function chooseRole(){
 function changeRole(i){
  try{sessionStorage.setItem('bp-role',['self','buyer','seller'][i]);location.reload()}catch{toast('Stockage de session indisponible.')}
 }
+// Régression locale par les k plus proches voisins. Données du commerce uniquement.
+function estimate(samples,target){
+ const weekday=d=>new Date(d+'T12:00Z').getUTCDay()
+ const distance=x=>Math.abs(x.h-target.h)/3+(weekday(x.day)===weekday(target.day)?0:1)+Math.abs(Math.log(x.p/target.p))*2+(x.name===target.name?0:1)
+ const near=samples.filter(x=>x.sid===target.sid&&x.k===target.k&&x.day<target.day&&x.qty>0&&x.taken>=0&&x.taken<=x.qty)
+  .sort((a,b)=>distance(a)-distance(b)||b.day.localeCompare(a.day)).slice(0,7)
+ if(near.length<3)return {n:near.length}
+ const weights=near.map(x=>1/(.5+distance(x)))
+ const prediction=near.reduce((t,x,i)=>t+weights[i]*x.taken,0)/weights.reduce((a,b)=>a+b)
+ return {n:near.length,qty:Math.round(prediction),min:Math.min(...near.map(x=>x.taken)),max:Math.max(...near.map(x=>x.taken)),soldOut:near.filter(x=>x.taken===x.qty).length}
+}
+function forecastRows(){
+ const id=ownShop()?.id
+ return data.filter(a=>id&&a.sid===id&&a.day&&a.open&&!a.blocked&&slotClosed(a)).map(a=>({...a,taken:units(state.pro.filter(o=>o.aid===a.id&&o.status==='picked'))}))
+}
+function forecast(id){
+ const example=id===undefined
+ const target=example?{sid:-1,k:1,name:'Viennoiseries',h:18,p:1500}:getOffer(id)
+ const rows=example?[4,6,3,7,5,4,6].map((taken,i)=>({...target,taken,qty:7,day:dayAt(-7*(i+1))})):forecastRows()
+ show('<div class="body">'+tag(example?'Exemple fictif · V7':'Historique du pilote')+'<h2>Combien en proposer ?</h2><b>'+target.name+'</b><p>Estimation des paniers récupérés pour un prochain créneau à Abidjan.</p><form id="predict">'+slotInput(target.h)+'</form><div id="prediction" aria-live="polite"></div><details><summary>Comment estimer la demande ?</summary><p>Le modèle privilégie les ventes du même commerce et de la même catégorie, avec un horaire, un jour de semaine, un prix et un nom proches. Il compare jusqu’à 7 créneaux terminés, encore ouverts dans l’historique. Seuls les retraits et livraisons terminés comptent.</p><p>Un stock épuisé peut masquer une demande plus forte. Vérifie les invendus du jour. Aucune publication automatique.</p></details></div>')
+ const update=()=>{
+  const form=$('#predict').elements
+  const day=form?.day.value||dayAt(1),h=form?8+Number(form.hour.value):target.h
+  const r=estimate(rows,{...target,day,h})
+  $('#prediction').innerHTML=r.qty===undefined?'<p class="alert">'+r.n+' sur 3 créneaux comparables. Pas encore assez de données.</p>':'<div class="stub"><small>Prévision · '+(example?'données fictives':'essais du commerce')+'</small><h2>'+r.qty+' panier(s)</h2><small>'+r.n+' créneaux comparables · de '+r.min+' à '+r.max+' récupérés · '+r.soldOut+' épuisé(s)</small></div>'
+ }
+ $('#predict').onchange=update
+ update()
+}
+function stockLab(mine){
+ const latest=mine.filter((a,i)=>mine.findIndex(x=>x.name===a.name&&x.k===a.k)===i)
+ return box('<h3>Prévision des retraits</h3><small>Choisis un panier pour estimer les quantités à proposer.</small>'+latest.map(a=>link(a.name,'forecast('+a.id+')')).join('<br>')+'<hr>'+link('Essayer sur un exemple fictif','forecast()'))
+}
+function referral(){
+ const c=state.club
+ if(requiresProfile())return begin(3)
+ show('<div class="body">'+tag('Babi Club · Test')+'<h2>Parrainer un proche</h2><p>Au premier panier récupéré par ton filleul, vous gagnez chacun un point de test.</p>'+(c.code?'<div class="stub"><small>Ton code personnel</small><b>'+c.code+'</b><small>'+c.referred+' parrainage(s) validé(s)</small></div>':action('Créer mon code','request({op:&quot;clubCode&quot;},&quot;Code disponible dans Compte&quot;,3)'))+(c.canJoin?link('Saisir un code reçu','joinClub()'):c.linked?'<p>Code enregistré.</p>':'')+'<small>Le code ne donne aucun accès au site. À saisir avant le premier retrait et avant de devenir parrain.</small></div>')
+}
+function joinClub(){
+ modalForm('Code de parrainage',field('Code reçu','code',12),'Associer ce code',f=>request({op:'joinClub',code:f.code.trim().toUpperCase()},'Parrainage enregistré.',3))
+}
+function memberPanel(){
+ const c=state.club
+ return box('<h3>Mes avantages</h3><small>1 point par panier récupéré. Les points et les badges sont fictifs.</small>'+(c.code?'<p>Code de parrainage · <b>'+c.code+'</b></p>':'')+link('Parrainage','referral()')+'<p>Badges anti-gaspi · '+c.used/5+'</p>'+(c.earned-c.used>=5?action('Échanger 5 points contre un badge','request({op:&quot;reward&quot;},&quot;Badge obtenu&quot;)'):'')+link('Mes alertes','alertsForm()'))
+}
+function alertsForm(){
+ const pref=get('alerts'+person,null)
+ modalForm('Alertes paniers','<p>Offres visibles dans la cloche à l’ouverture du pilote ou à son actualisation. Préférences locales à ce navigateur.</p>'+select('Commune','city',['Tout Abidjan',...cities],pref?.city)+select('Catégorie','kind',cats,pref?.kind)+number('Prix maximum en FCFA','limit',pref?.limit||2500)+(pref?link('Désactiver','stopAlerts(event)'):''),'Activer les alertes',f=>{
+  save('alerts'+person,{city:+f.city,kind:+f.kind,limit:+f.limit})
+  dialog.close();updateCount();showUpdates()
+ })
+}
+function stopAlerts(e){e.preventDefault();save('alerts'+person,null);dialog.close();updateCount();toast('Alertes désactivées.')}
+function catalogPanel(){
+ return box('<h3>Catalogue client</h3><small>'+(state.hideExamples?'Seules les offres des partenaires validés apparaissent.':'Les 12 offres fictives sont activées.')+'</small>'+link(state.hideExamples?'Réafficher les exemples':'Masquer les 12 exemples','toggleExamples()'))
+}
+function toggleExamples(){
+ show('<div class="body"><h2>Changer le catalogue ?</h2><p>'+(state.hideExamples?'Les exemples redeviendront réservables.':'Les exemples disparaîtront pour tous les clients du pilote. Le catalogue peut être vide. Les réservations existantes restent consultables.')+'</p>'+action('Confirmer','request({op:&quot;examples&quot;,hide:!state.hideExamples},&quot;Catalogue mis à jour&quot;)')+'</div>')
+}
+
 function activity(){
  const items=[]
+ const pref=get('alerts'+person,null)
+ if(pref)for(const a of data.filter(a=>a.visible&&a.left>0&&(!pref.city||cities[pref.city-1]===a.city)&&(!pref.kind||a.k===pref.kind)&&a.p<=pref.limit)){
+  items.push({key:'offer-'+a.id,text:a.name+' · '+a.city+' · '+money(a.p),offer:a.id})
+ }
  for(const m of state.shops)if(m.mine||m.status==='pending')items.push({key:'s'+m.id+m.status,text:esc(m.name)+' · '+names[m.status],page:m.mine?4:5})
  for(const [list,dest] of [[state.own,2],[state.pro,4],[state.all.filter(x=>x.issue),5]]){
   for(const o of list){
@@ -267,7 +379,7 @@ function activity(){
 function showUpdates(){
  const list=activity()
  save('seen'+person,list.map(x=>x.key))
- show('<div class="body"><h2>Notifications</h2>'+(list.map(x=>'<div>'+link(x.text,'dialog.close();go('+x.page+')')+'</div>').join('')||'Aucune notification pour le moment.')+'</div>')
+ show('<div class="body"><h2>Notifications</h2>'+link('Régler mes alertes','alertsForm()')+(list.map(x=>'<div>'+link(x.text,x.offer!==undefined?'detail('+x.offer+')':'dialog.close();go('+x.page+')')+'</div>').join('')||'Aucune notification pour le moment.')+'</div>')
  updateCount()
 }
 function updateCount(){
@@ -412,7 +524,7 @@ function switcher(){
 }
 function stats(){
  const done=state.own.filter(x=>x.status==='picked')
- return '<div class="stats"><div><b>'+units(done)+'</b>Paniers sauvés</div><div><b>'+money(done.reduce((v,o)=>v+getOffer(o.aid).old*(o.count||1)-o.amount-(o.charge||0),0))+'</b>Économies</div></div><small>Commandes terminées · frais de livraison déduits.</small>'+club(units(done))
+ return '<div class="stats"><div><b>'+units(done)+'</b>Paniers sauvés</div><div><b>'+money(done.reduce((v,o)=>v+getOffer(o.aid).old*(o.count||1)-o.amount-(o.charge||0),0))+'</b>Économies</div></div><small>Commandes terminées · frais de livraison déduits.</small>'+club(state.club.earned-state.club.used)
 }
 const dayLabel=d=>!d?'Exemple':d===dayAt()?'Aujourd’hui':d===dayAt(1)?'Demain':d.split('-').reverse().join('/')
 const period=a=>dayLabel(a.day)+' · '+a.h+' h – '+(a.h+1)+' h'
@@ -438,7 +550,7 @@ function applyShop(){
  modalForm(m?'Corriger ma fiche':'Mon commerce','<p>Validation manuelle avant publication. Pour ce pilote, saisis des données fictives.</p>'+field('Enseigne','name',40,m?.name||'')+select('Commune','city',cities,m?.city||0)+field('Quartier et repère de retrait','area',50,m?.area||'')+'<label class="tick"><input required type="checkbox">Je peux décrire les produits, leur conservation et les allergènes du jour.</label>','Demander la validation',f=>request({op:m?'revise':'apply',name:f.name.trim(),area:f.area.trim(),city:+f.city},'Dossier transmis.'))
 }
 function club(n){
- return '<div class="club"><span>Club Babi · Démo</span><b>'+n+' point'+(n===1?'':'s')+'</b><div class="marks">'+Array.from({length:5},(_,i)=>'<i class="'+(i<(n%5|| (n?5:0))?'earned':'')+'">'+(i<(n%5||(n?5:0))?'✓':i+1)+'</i>').join('')+'</div><small>'+((n&&n%5===0)?'Palier atteint !':(5-n%5)+' panier(s) avant le prochain palier.')+' Un point par panier reçu, sans valeur monétaire.</small></div>'
+ return '<div class="club"><span>Babi Club · Démo</span><b>'+n+' point'+(n===1?'':'s')+'</b><div class="marks">'+Array.from({length:5},(_,i)=>'<i class="'+(i<(n%5|| (n?5:0))?'earned':'')+'">'+(i<(n%5||(n?5:0))?'✓':i+1)+'</i>').join('')+'</div><small>'+((n&&n%5===0)?'Palier atteint !':(5-n%5)+' point(s) avant le prochain palier.')+' Un point par panier reçu, sans valeur monétaire.</small></div>'
 }
 function aboutBasket(){
  show('<div class="body"><h2>Comment ça marche ?</h2><h3>1 · Choisis ton panier</h3>Le contenu surprise dépend des invendus. Vérifie le prix, les indications du commerçant et le créneau.<h3>2 · Réserve</h3>Choisis le retrait gratuit ou Babi Express. Retrouve ta commande dans Paniers. En cas d’empêchement, annule pour libérer la place.<h3>3 · Confirme la réception</h3>Présente ton code au comptoir ou suis les étapes de la livraison simulée.<p class="alert">Démonstration. Ne te déplace pas et ne paie rien.</p>'+action('Compris','dialog.close()')+'</div>')
@@ -594,14 +706,14 @@ function merchant(){
  const mine=data.filter(a=>a.sid===m?.id)
  const paid=state.pro.filter(o=>o.sid===m?.id&&o.status==='picked')
  if(m?.status==='ok')h+='<div class="stats"><div><b>'+money(sum(paid,'amount')-sum(paid,'fee'))+'</b>Net simulé</div><div><b>'+state.fee+' %</b>Commission test</div></div>'+mine.map(a=>'<hr>'+tag(a.blocked?'Suspendu':a.expired?'Terminé':a.open?'Publié':'Masqué')+'<br><b>'+a.name+'</b><small>'+period(a)+' · '+money(a.p)+'</small><small>'+a.left+' / '+a.qty+' restants</small>'+(a.blocked?'<p>'+esc(a.blocked)+'</p>':(!a.expired?link('Ajuster le stock','stock('+a.id+')')+link(a.open?'Masquer':'Réactiver','pause('+a.id+')'):'')+(a.allergy?link('Nouveau créneau','quick('+a.id+')'):'')+link('Copier et modifier','publish('+a.id+')'))).join('')
- extra.innerHTML=box(h)+(m?.status==='ok'?finances(paid):'')+'<h3>Retraits et commandes</h3>'+(state.admin?'<small>Tu peux aussi valider les retraits des 12 commerces exemples.</small>':'')+(state.pro.map(o=>row(o,'pro')).join('')||box('Aucune réservation pour le moment.'))
+ extra.innerHTML=stockLab(mine)+box(h)+(m?.status==='ok'?finances(paid):'')+'<h3>Retraits et commandes</h3>'+(state.admin?'<small>Tu peux aussi valider les retraits des 12 commerces exemples.</small>':'')+(state.pro.map(o=>row(o,'pro')).join('')||box('Aucune réservation pour le moment.'))
 }
 function review(id,status){request({op:'review',id,status},'Statut du commerce mis à jour.')}
 function editFee(){modalForm('Commission de test',number('Taux pour les prochaines réservations (%)','fee',state.fee,30,0),'Enregistrer',f=>request({op:'fee',fee:+f.fee},'Nouveau taux enregistré.'))}
 const teamLabels={shops:'Vérifier les commerces',offers:'Contrôler les offres',orders:'Suivre les commandes',support:'Traiter les réclamations'}
 const titles={field:'Terrain',ops:'Opérations'}
 const presets={field:['shops','offers','orders'],ops:['orders','support','offers']}
-const auditLabels={member:'Droits enregistrés',revoke:'Accès retiré',access:'Session demandée',approveStaff:'Connexion autorisée',endStaff:'Session fermée',logoutStaff:'Déconnexion',review:'Dossier examiné',hold:'Offre suspendue',release:'Offre réactivée',resolve:'Réclamation traitée',fee:'Commission modifiée',settle:'Reversement simulé',advance:'Livraison',pickup:'Retrait',cancel:'Annulation',pause:'Visibilité modifiée',reserve:'Réservation',publish:'Publication',stock:'Stock',apply:'Candidature',revise:'Dossier modifié',report:'Réclamation',favorite:'Favori',rate:'Avis',relist:'Remise en vente'}
+const auditLabels={examples:'Catalogue modifié',clubCode:'Parrainage activé',joinClub:'Code associé',reward:'Badge obtenu',member:'Droits enregistrés',revoke:'Accès retiré',access:'Session demandée',approveStaff:'Connexion autorisée',endStaff:'Session fermée',logoutStaff:'Déconnexion',review:'Dossier examiné',hold:'Offre suspendue',release:'Offre réactivée',resolve:'Réclamation traitée',fee:'Commission modifiée',settle:'Reversement simulé',advance:'Livraison',pickup:'Retrait',cancel:'Annulation',pause:'Visibilité modifiée',reserve:'Réservation',publish:'Publication',stock:'Stock',apply:'Candidature',revise:'Dossier modifié',report:'Réclamation',favorite:'Favori',rate:'Avis',relist:'Remise en vente'}
 let teamKey=''
 function sessionHeaders(){
  if(!teamKey)try{
@@ -615,7 +727,7 @@ function sessionHeaders(){
 }
 const abiTime=t=>new Date(t).toLocaleString('fr-FR',{timeZone:'Africa/Abidjan',dateStyle:'short',timeStyle:'short'})
 function teamPanel(){
- if(!cloud)return box('<h3>Équipe · V5.1</h3><small>La gestion des accès est réservée au pilote privé. Aucun compte réel sur cette démo.</small>')
+ if(!cloud)return box('<h3>Équipe · V7</h3><small>La gestion des accès est réservée au pilote privé. Aucun compte réel sur cette démo.</small>')
  const pending=state.team.filter(m=>m.request&&!m.approved).length
  return box('<h3>Mon équipe</h3>'+tag('Fondateur · Paris')+'<p>'+state.team.length+' / 2 collaborateurs · Abidjan</p>'+(pending?'<p class="alert">'+pending+' demande(s) à vérifier</p>':'')+action('Gérer mon équipe','go(6)')+link('Journal des actions','showLog()'))
 }
@@ -665,7 +777,7 @@ function adminPage(){
  const byCity=new Map()
  for(const o of done){const c=getOffer(o.aid).city;byCity.set(c,(byCity.get(c)||0)+o.amount)}
  const shops=state.shops.map(m=>'<hr>'+tag(names[m.status])+'<br><b>'+esc(m.name)+'</b><small>'+cities[m.city]+' · '+esc(m.area)+'</small>'+ (m.status==='ok'?link('Suspendre','review('+m.id+',&quot;paused&quot;)'):link('Valider','review('+m.id+',&quot;ok&quot;)'))+(m.status==='pending'?link('Demander une correction','admission('+m.id+')'):'')).join('')
- extra.innerHTML=teamPanel()+box('<h2>Administration</h2><small>Bilan de test · '+done.length+' commandes terminées</small><div class="stats"><div><b>'+money(gross)+'</b>Ventes</div><div><b>'+money(fee)+'</b>Commissions</div></div>Net commerçants · '+money(gross-fee)+'<small>Livraison simulée hors ventes · '+money(done.reduce((v,o)=>v+(o.charge||0),0))+'</small>'+link('Commission simulée · '+state.fee+' %','editFee()')+[...byCity].map(([c,v])=>'<small>'+c+' · '+money(v)+'</small>').join(''))+finances(done)+launchPanel()+box('<h3>Pilotage</h3>'+state.shops.filter(m=>m.status==='pending').length+' dossier(s) à vérifier · '+state.all.filter(o=>o.issue&&!o.resolved).length+' réclamation(s) ouverte(s)<br>'+action('Simuler ma rentabilité','simulate()'))+box('<h3>Commerces partenaires</h3>'+(shops||'Inscris ton premier commerce dans Pro.'))+box('<details><summary>Contrôler les offres partenaires</summary>'+ (data.filter(a=>a.sid&&!a.expired).map(a=>'<hr><b>'+a.name+'</b>'+meta(a)+'<small>'+esc(a.allergy||'Allergènes non renseignés')+' · '+esc(a.storage||'Conservation non renseignée')+'</small>'+(a.blocked?link('Lever la suspension','release('+a.id+')'):link('Suspendre','moderate('+a.id+')'))).join('')||'Aucune offre partenaire.')+'</details>')+'<h3>Commandes et réclamations</h3>'+(state.all.map(o=>row(o,'admin')).join('')||box('Aucune commande.'))
+ extra.innerHTML=teamPanel()+catalogPanel()+box('<h2>Administration</h2><small>Bilan de test · '+done.length+' commandes terminées</small><div class="stats"><div><b>'+money(gross)+'</b>Ventes</div><div><b>'+money(fee)+'</b>Commissions</div></div>Net commerçants · '+money(gross-fee)+'<small>Livraison simulée hors ventes · '+money(done.reduce((v,o)=>v+(o.charge||0),0))+'</small>'+link('Commission simulée · '+state.fee+' %','editFee()')+[...byCity].map(([c,v])=>'<small>'+c+' · '+money(v)+'</small>').join(''))+finances(done)+launchPanel()+box('<h3>Pilotage</h3>'+state.shops.filter(m=>m.status==='pending').length+' dossier(s) à vérifier · '+state.all.filter(o=>o.issue&&!o.resolved).length+' réclamation(s) ouverte(s)<br>'+action('Simuler ma rentabilité','simulate()'))+box('<h3>Commerces partenaires</h3>'+(shops||'Inscris ton premier commerce dans Pro.'))+box('<details><summary>Contrôler les offres partenaires</summary>'+ (data.filter(a=>a.sid&&!a.expired).map(a=>'<hr><b>'+a.name+'</b>'+meta(a)+'<small>'+esc(a.allergy||'Allergènes non renseignés')+' · '+esc(a.storage||'Conservation non renseignée')+'</small>'+(a.blocked?link('Lever la suspension','release('+a.id+')'):link('Suspendre','moderate('+a.id+')'))).join('')||'Aucune offre partenaire.')+'</details>')+'<h3>Commandes et réclamations</h3>'+(state.all.map(o=>row(o,'admin')).join('')||box('Aucune commande.'))
 }
 
 function paymentLabel(o){
@@ -712,7 +824,7 @@ function exportSales(){
  const a=document.createElement('a');a.href=url;a.download='BabiPanier-test-'+dayAt()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000)
 }
 function rules(){
- show('<div class="body">'+tag('V5.1 · Document de travail')+'<h2>Règles du pilote</h2><p>BabiPanier teste la réservation de paniers anti-gaspi à Abidjan. Les prix et les paiements sont fictifs. Aucun déplacement ni envoi de produit.</p><h3>Réservations</h3><p>Une réservation réduit le stock de test. Tu peux annuler avant le retrait ou le départ de la livraison. Signale un souci depuis Mes paniers. Les points et les reçus n’ont aucune valeur marchande.</p><h3>Commerçants</h3><p>La validation concerne la fiche de test. Elle ne certifie pas la qualité des produits. Utilise des informations fictives et des photos de produits que tu es autorisé à partager.</p><h3>Données</h3><p>'+(cloud?'Le pilote privé associe ton identifiant de connexion à ton pseudo, ta commune, tes favoris et tes commandes. Les photos sont stockées séparément. Le fondateur voit les dossiers, les commandes et les réclamations.':'La démo publique conserve les données de test dans ce navigateur uniquement. Les rôles y sont simulés.')+'</p><p>La position utilisée pour le tri reste sur ton appareil. Ouvrir une carte externe ou WhatsApp quitte le pilote. Aucun numéro de téléphone, mot de passe ou code de paiement n’est demandé.</p><p>Tu peux supprimer ton profil depuis Compte. Les commandes et dossiers de test restent enregistrés. La durée de conservation et les conditions commerciales doivent être définies avant ouverture publique.</p>'+action('Compris','dialog.close()')+'</div>')
+ show('<div class="body">'+tag('V7 · Document de travail')+'<h2>Règles du pilote</h2><p>BabiPanier teste la réservation de paniers anti-gaspi à Abidjan. Les prix et les paiements sont fictifs. Aucun déplacement ni envoi de produit.</p><h3>Réservations</h3><p>Une réservation réduit le stock de test. Tu peux annuler avant le retrait ou le départ de la livraison. Signale un souci depuis Mes paniers. Les points et les reçus n’ont aucune valeur marchande.</p><h3>Commerçants</h3><p>La validation concerne la fiche de test. Elle ne certifie pas la qualité des produits. Utilise des informations fictives et des photos de produits que tu es autorisé à partager.</p><h3>Données</h3><p>'+(cloud?'Le pilote privé associe ton identifiant de connexion à ton pseudo, ta commune, tes favoris et tes commandes. Les photos sont stockées séparément. Le fondateur voit les dossiers, les commandes et les réclamations.':'La démo publique conserve les données de test dans ce navigateur uniquement. Les rôles y sont simulés.')+'</p><p>La position utilisée pour le tri reste sur ton appareil. Ouvrir une carte externe ou WhatsApp quitte le pilote. Aucun numéro de téléphone, mot de passe ou code de paiement n’est demandé.</p><p>Tu peux supprimer ton profil depuis Compte. Les commandes et dossiers de test restent enregistrés. La durée de conservation et les conditions commerciales doivent être définies avant ouverture publique.</p>'+action('Compris','dialog.close()')+'</div>')
 }
 function installHelp(){
  show('<div class="body"><h2>Installer BabiPanier</h2><p><b>Sur iPhone</b></p><p>Ouvre ce lien dans Safari. Dans Partager, choisis « Sur l’écran d’accueil », puis « Ajouter ». Active l’ouverture comme app web si Safari le propose.</p><p><b>Sur Android</b></p><p>Dans le menu du navigateur, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil » si disponible.</p><small>Une connexion reste nécessaire pour consulter le stock du pilote privé.</small>'+action('Compris','dialog.close()')+'</div>')
@@ -728,12 +840,12 @@ function begin(dest){
 }
 function requiresProfile(){return cloud&&person==='self'&&!state.founder&&!profile}
 function launchPanel(){
- return box('<h3>Préparation du lancement</h3><small>Pilote V5.1 · '+(cloud?'Accès privé':'Simulation locale')+'</small><p>Profils enregistrés dans le pilote · '+(state.enrolled??'—')+'</p><p>Commerces validés · '+state.shops.filter(s=>s.status==='ok').length+'</p><p>Offres partenaires disponibles · '+data.filter(a=>a.sid&&a.visible&&a.left).length+'</p><p>Commandes terminées · '+state.all.filter(o=>o.status==='picked').length+'</p><p class="alert">SMS, encaissements et reversements réels désactivés. Aucune inscription publique.</p>'+link('Exporter le suivi CSV','exportSales()')+link('Règles du pilote','rules()'))
+ return box('<h3>Préparation du lancement</h3><small>Pilote V7 · '+(cloud?'Accès privé':'Simulation locale')+'</small><p>Profils enregistrés dans le pilote · '+(state.enrolled??'—')+'</p><p>Commerces validés · '+state.shops.filter(s=>s.status==='ok').length+'</p><p>Offres partenaires disponibles · '+data.filter(a=>a.sid&&a.visible&&a.left).length+'</p><p>Commandes terminées · '+state.all.filter(o=>o.status==='picked').length+'</p><p class="alert">SMS, encaissements et reversements réels désactivés. Aucune inscription publique.</p>'+link('Exporter le suivi CSV','exportSales()')+link('Règles du pilote','rules()'))
 }
 
 function account(){
  extra.innerHTML='<div class="sheet"><h2>'+(profile?'Bonjour '+esc(profile.nickname)+' !':'Mon profil client')+'</h2><small>'+(cloud?'Profil privé associé à ta connexion ChatGPT.':'Profil de démonstration sur cet appareil.')+'</small>'+(!ready?'<p id="load">Chargement du profil…</p>':'<form id="client">'+field('Prénom ou pseudo','nickname',32,profile?.nickname||'')+select('Commune préférée','city',cities,profile?.city||0)+'<label class="tick"><input name="accepted" type="checkbox" required>Je participe au pilote sans transaction réelle.</label><button class="action">'+(profile?'Enregistrer les modifications':'Créer mon profil')+'</button></form><small role="status" id="saved"></small>'+(profile?link('Explorer '+cities[profile.city],'myCity()')+' '+link('Supprimer le profil','askDelete()'):''))+'<hr>'+stats()+'<h3>Espace commerçant</h3><p>Gère ton commerce et les retraits de test.</p>'+action('Gérer mes paniers','go(4)')+'</div>'
- extra.innerHTML+=box('<h3>Sur mon téléphone</h3>'+link('Installer BabiPanier','installHelp()')+link('Règles et confidentialité','rules()')+link('Choisir mon parcours','getStarted()'))
+ extra.innerHTML+=memberPanel()+box('<h3>Sur mon téléphone</h3>'+link('Installer BabiPanier','installHelp()')+link('Règles et confidentialité','rules()')+link('Choisir mon parcours','getStarted()'))
  if(cloudError){$('#client').innerHTML=link('Profil indisponible · Réessayer','location.reload()');return}
  if(ready)$('#client').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);changeProfile({nickname:f.get('nickname').trim(),city:+f.get('city'),acceptPilot:f.get('accepted')==='on'})}
 }
@@ -753,13 +865,19 @@ async function changeProfile(value){
  }catch{if($('#saved'))$('#saved').textContent='Enregistrement impossible. Réessaie.'}
 }
 async function initProfile(){
- try{profile=await clientAPI();ready=true;if(page===3)account()}
+ try{profile=await clientAPI();ready=true;if(state&&(page===0||page===3))render()}
  catch{ready=true;cloudError=true;if(page===3)account()}
 }
 let cloudError=false
 function go(i){if(i===0){budget=when=0;onlyStock=false}page=i;cat=0;$('#q').value=$('#city').value='';$('#sort').selectedIndex=position?3:0;render();scrollTo(0,0)}
-const pic=a=>'<span class="pic" style="background-image:'+visual(a)+'"><span class="discount">−'+Math.round(100-100*a.p/a.old)+' %</span></span>';
+const pic=a=>'<span class="pic" style="background-image:'+visual(a)+'"><span class="discount">−'+Math.round(100-100*a.p/a.old)+' %</span><span class="origin">'+(a.sid?'Partenaire · pilote':'Exemple fictif')+'</span></span>';
 const meta=a=>'<small>'+a.shop+' · '+a.city+(position?' · ≈ '+distance(a).toFixed(1)+' km':'')+'</small><small>'+period(a)+'</small>';
+function shortcuts(i){
+ if(i===1)budget=budget===1500?0:1500
+ if(i===2)onlyStock=!onlyStock
+ if(i===3)when=when===2?0:2
+ render()
+}
 function render(){
  if(!state)return;switcher();$('#bar').hidden=page<2;$('#filterBtn').textContent='Filtres'+((budget||when||onlyStock)?' •':'');$('nav').hidden=page>=4;
 $('nav').innerHTML=['Explorer','Favoris','Paniers','Compte'].map((s,i)=>'<button aria-current="'+((page===4?3:page)===i)+'" onclick="go('+i+')">'+[icon('M3 10L12 3L21 10V21H15V14H9V21H3Z'),heart,icon('M4 5H20L18 21H6ZM9 9V5A3 3 0 0 1 15 5V9'),icon('M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7M4 21A8 7 0 0 1 20 21Z')][i]+s+'</button>').join('');
@@ -767,13 +885,16 @@ $('#browse').hidden=$('#city').hidden=page!==0;
 $('#sort').hidden=$('#heading').hidden=page>=2
  $('#sort').options[3].disabled=!position
  $('#near').textContent=position?'Désactiver ma position':'◎ Autour de moi'
+ $('#shortlist').innerHTML=page?'':['1 500 FCFA max','En stock','Dès 17 h'].map((t,i)=>'<button aria-pressed="'+[budget===1500,onlyStock,when===2][i]+'" onclick="shortcuts('+(i+1)+')">'+t+'</button>').join('')+'<button onclick="alertsForm()">Mes alertes</button>'
  extra.innerHTML=''
  if(page>=2){$('#list').innerHTML='';if(page===2)extra.innerHTML='<h2>Mes paniers</h2>'+stats()+(state.own.map(o=>row(o,'client')).join('')||box('Aucune réservation.'+action('Explorer','go(0)')));else if(page===3)account();else if(page===4)merchant();else adminPage();return}
  $('#cats').innerHTML=cats.map((s,i)=>'<button aria-pressed="'+(cat===i)+'" onclick="cat='+i+';render()">'+s+'</button>').join('');
 let items=data.filter(a=>a.visible).filter(a=>page?fav.has(a.id):match(a)&&(!cat||a.k===cat)&&(!$('#city').value||a.city===$('#city').value)&&norm([a.name,a.shop,a.city,a.desc,cats[a.k]].join(' ')).includes(norm($('#q').value.trim())));
-let order=$('#sort').selectedIndex;if(order===3)items.sort((a,b)=>distance(a)-distance(b));else if(order)items.sort((a,b)=>order===1?a.p-b.p:a.h-b.h);
+let order=$('#sort').selectedIndex
+if(!order)items.sort((a,b)=>Number(!!b.left)-Number(!!a.left)||Number(!!b.sid)-Number(!!a.sid)||Number(b.city===cities[profile?.city])-Number(a.city===cities[profile?.city])||Number(fav.has(b.id))-Number(fav.has(a.id)))
+if(order===3)items.sort((a,b)=>distance(a)-distance(b));else if(order)items.sort((a,b)=>order===1?a.p-b.p:(a.day||'9999').localeCompare(b.day||'9999')||a.h-b.h);
 $('#heading').textContent=['Paniers à sauver','Mes favoris','Mes simulations'][page]+' ('+items.length+')';
-$('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'+pic(a)+'<span class="info"><b>'+a.name+'</b>'+meta(a)+'<small>'+(a.left===1?'<span class="smallstock">Dernier panier</span>':a.left?a.left+' disponibles':'Complet')+(a.stars?' · ★ '+a.stars+'/5':'')+'</small><span class="row"><span class="price">'+money(a.p)+' <del>'+money(a.old)+'</del></span><span class="pill">'+(state.own.some(o=>o.aid===a.id&&o.status==='waiting')?'Suivre':a.left?'Voir le panier':'Complet')+'</span></span></span></button><button class="heart" aria-label="Favori '+a.name+'" aria-pressed="'+fav.has(a.id)+'" onclick="toggle(fav,'+a.id+')">'+heart+'</button></article>').join('')||'<div><p>'+['Aucun panier pour ces critères.','Touche le cœur d’un panier pour le retrouver ici.','Aucune réservation simulée.'][page]+'</p><button class="action" onclick="clearFilters()">Voir tous les paniers</button></div>';
+$('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'+pic(a)+'<span class="info"><b>'+a.name+'</b>'+meta(a)+'<small>'+(a.left===1?'<span class="smallstock">Dernier panier</span>':a.left?a.left+' disponibles':'Complet')+(a.stars?' · ★ '+a.stars+'/5':'')+'</small><span class="saving">Économie · '+money(a.old-a.p)+'</span><span class="row"><span class="price">'+money(a.p)+' <del>'+money(a.old)+'</del></span><span class="pill">'+(state.own.some(o=>o.aid===a.id&&o.status==='waiting')?'Suivre':a.left?'Voir le panier':'Complet')+'</span></span></span></button><button class="heart" aria-label="Favori '+a.name+'" aria-pressed="'+fav.has(a.id)+'" onclick="toggle(fav,'+a.id+')">'+heart+'</button></article>').join('')||'<div><p>'+['Aucun panier pour ces critères.','Touche le cœur d’un panier pour le retrouver ici.','Aucune réservation simulée.'][page]+'</p><button class="action" onclick="clearFilters()">Voir tous les paniers</button></div>';
 }
 $('#q').oninput=$('#city').onchange=$('#sort').onchange=render
 request();if(cloud)initProfile()
@@ -786,4 +907,4 @@ if(typeof window!=='undefined'){
  window.addEventListener('storage',e=>{if(e.key==='bp21pilot')refresh()})
 }
 </script>
-</html>
+</body></html>
