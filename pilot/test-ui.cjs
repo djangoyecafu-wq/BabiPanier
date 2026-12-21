@@ -29,3 +29,6 @@ run('cityMap(1)')
 assert(run("dialog.innerHTML.includes('openstreetmap.org')"))
 assert(run("club(5).includes('Palier atteint')"))
 console.log('Filtres, détail, carte et fidélité OK')
+
+assert.equal(run("(dialog.innerHTML.match(/onclick=\"cityMap/g)||[]).length"),10)
+run('zone(0)');count(3)

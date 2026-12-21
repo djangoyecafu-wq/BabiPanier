@@ -80,10 +80,19 @@ dialog{max-height:88dvh}.body{padding:20px 20px max(24px,env(safe-area-inset-bot
 #list>article:only-child{max-width:510px;width:100%}
 @media(min-width:740px){.controls{max-width:500px}section{padding:30px 38px}#browse{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px;align-items:center}section{grid-row:1/5}#search,#cats,#notice,.shortcuts{grid-column:2;min-width:0}#search{margin:0}.pic{height:190px}#bar{max-width:500px}}
 @media(max-width:370px){body{padding-inline:11px}#switch button{padding:0 5px;font-size:12px}.tools button{font-size:11px;padding:0 6px}.mini,#near{font-size:12px}#brand svg{height:33px;width:33px}section{padding:17px}#cats button{padding:0 10px}#sort{max-width:32vw}}
+.plan{position:relative;isolation:isolate;overflow:hidden;height:354px;border-radius:20px;margin:12px auto;background:linear-gradient(160deg,#e1f1d7,#f6eed5);border:1px solid #d6e3d3}
+.plan:before,.plan:after{content:'';position:absolute;z-index:-1;background:#b8dfe5}
+.plan:before{width:128%;height:28px;left:-15%;top:51%;transform:rotate(-13deg);border-radius:50%}
+.plan:after{width:130%;height:34%;top:81%;left:-22%;border-radius:30% 45% 0 0;transform:rotate(5deg)}
+.plan button{position:absolute;transform:translate(-50%,-50%);background:#fff;color:#064432;border:1px solid #dce5d2;box-shadow:0 3px 6px #14382215;border-radius:18px;white-space:nowrap;font-size:12px;padding:0 7px;font-weight:650;min-height:42px}
+.plan button b{font-size:11px;background:#e6f4ea;padding:3px 5px;border-radius:50%}
+.plan button[aria-pressed=true]{color:white;background:#07553e;border-color:#07553e}.plan button[aria-pressed=true] b{color:#633108;background:#ffc382}
+@media(max-width:415px){.plan{height:375px}.plan button{font-size:11px;padding:0 5px}}
+@media(max-width:360px){.plan{height:auto;display:grid;grid-template-columns:1fr 1fr;padding:6px;gap:6px}.plan button{position:static;transform:none}}
 </style>
 <header><strong id="brand">Babi<span>Panier</span></strong><select id="city" aria-label="Commune"><option value="">Tout Abidjan</option></select></header>
 <div class="controls"><div id="switch"></div><div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" aria-label="Notifications" onclick="if(state)showUpdates()">Notifications</button></div></div><div id="bar" hidden><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN · PILOTE 4.1</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><button onclick="aboutBasket()">Comment ça marche ? →</button></section>
-<label id="search"><input id="q" type="search" placeholder="Panier, commerce, commune…" aria-label="Rechercher"></label><div class="shortcuts"><button id="near" onclick="locate()">Autour de moi</button><button class="mini" onclick="cityMap()">Carte ↗</button><button id="filterBtn" class="mini" onclick="filters()">Filtres</button><button class="mini" aria-label="Actualiser" onclick="request(null,'Catalogue actualisé')">↻</button></div><div role="status" id="notice"></div><div id="cats"></div></div>
+<label id="search"><input id="q" type="search" placeholder="Panier, commerce, commune…" aria-label="Rechercher"></label><div class="shortcuts"><button id="near" onclick="locate()">Autour de moi</button><button class="mini" onclick="cityMap()">Carte</button><button id="filterBtn" class="mini" onclick="filters()">Filtres</button><button class="mini" aria-label="Actualiser" onclick="request(null,'Catalogue actualisé')">↻</button></div><div role="status" id="notice"></div><div id="cats"></div></div>
 <div class="row"><h2 id="heading" aria-live="polite"></h2><select id="sort" aria-label="Trier"><option>Suggestions</option><option>Prix croissant</option><option>Retrait tôt</option><option disabled>Distance</option></select></div>
 <div id="extras"></div><div id="list"></div></main><footer>Offres fictives · Visuels IA ou commerçants<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
 <script>
@@ -425,12 +434,15 @@ function clearFilters(){budget=when=0;onlyStock=false;go(0)}
 function match(a){return (!budget||a.p<=budget)&&(!onlyStock||a.left>0)&&(!when||(when===1?a.h<17:a.h>=17))}
 function cityMap(index){
  const c=index??Math.max(0,cities.indexOf($('#city').value))
- const [lat,lon]=points[c],delta=.032
- const bounds=[lon-delta,lat-delta,lon+delta,lat+delta].join('%2C')
+ const [lat,lon]=points[c]
  const list=data.filter(a=>a.visible&&a.city===cities[c]&&a.left)
  const full='https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=13/'+lat+'/'+lon
- show('<div class="body"><h2>Explorer Abidjan</h2>'+select('Commune','zone',cities,c)+'<iframe class="map" title="Carte indicative de '+cities[c]+'" referrerpolicy="no-referrer" src="https://www.openstreetmap.org/export/embed.html?bbox='+bounds+'&amp;layer=mapnik&amp;marker='+lat+'%2C'+lon+'"></iframe><small>Point indicatif de la commune, aucune adresse réelle. <a target="_blank" rel="noopener noreferrer" href="'+full+'">© OpenStreetMap · Agrandir</a></small><h3>'+list.length+' offre(s) disponible(s)</h3>'+list.map(a=>link(a.name+' · '+money(a.p),'detail('+a.id+')')).join('<br>')+action('Explorer '+cities[c],'zone('+c+')')+'</div>')
- $('select[name=zone]').onchange=e=>cityMap(+e.target.value)
+ const spots=[[80,19],[55,73],[17,46],[48,46],[29,60],[44,10],[50,32],[17,31],[78,59],[70,88]]
+ const pins=cities.map((city,i)=>{
+  const count=data.filter(a=>a.city===city&&a.visible&&a.left).length
+  return '<button aria-pressed="'+(i===c)+'" style="left:'+spots[i][0]+'%;top:'+spots[i][1]+'%" onclick="cityMap('+i+')">'+esc(city)+' <b>'+count+'</b></button>'
+ }).join('')
+ show('<div class="body"><h2>Explorer Abidjan</h2><small>Choisis une commune. Les chiffres indiquent le nombre d’offres disponibles.</small><div class="plan" role="group" aria-label="Plan indicatif des communes">'+pins+'</div><small>Schéma indicatif, sans adresses réelles. <a target="_blank" rel="noopener noreferrer" href="'+full+'">Voir '+cities[c]+' sur OpenStreetMap ↗</a></small><h3>'+cities[c]+' · '+list.length+' offre'+(list.length===1?'':'s')+'</h3>'+list.map(a=>link(a.name+' · '+money(a.p),'detail('+a.id+')')).join('<br>')+action('Explorer '+cities[c],'zone('+c+')')+'</div>')
 }
 function zone(c){dialog.close();clearFilters();$('#city').value=cities[c];onlyStock=true;render()}
 function simulate(){
@@ -440,7 +452,7 @@ function simulate(){
  form.oninput=()=>{
   const f=Object.fromEntries(new FormData(form))
   const margin=Math.round(f.price*f.rate/100)-f.unit
-  $('#projection').innerHTML=form.checkValidity()?'<small>Marge par panier · '+money(margin)+'</small><b>'+money(30*f.volume*margin-f.fixed)+' / mois</b><small>'+(margin>0?'Seuil de rentabilité · '+Math.ceil(f.fixed/(30*margin))+' paniers par jour':'Aucune marge positive par panier')+'</small>':'Vérifie les montants.'
+  $('#projection').innerHTML=form.checkValidity()?'<small>Marge par panier · '+money(margin)+'</small><b>'+money(30*f.volume*margin-f.fixed)+' / mois</b><small>'+(margin>0?(+f.fixed===0?'Ajoute tes frais fixes pour calculer le seuil.':'Seuil de rentabilité · '+Math.ceil(f.fixed/(30*margin))+' paniers par jour'):'Aucune marge positive par panier')+'</small>':'Vérifie les montants.'
  }
  form.oninput()
 }
@@ -560,7 +572,7 @@ $('#sort').hidden=$('#heading').hidden=page>=2
 let items=data.filter(a=>a.visible).filter(a=>page?fav.has(a.id):match(a)&&(!cat||a.k===cat)&&(!$('#city').value||a.city===$('#city').value)&&norm([a.name,a.shop,a.city,a.desc,cats[a.k]].join(' ')).includes(norm($('#q').value.trim())));
 let order=$('#sort').selectedIndex;if(order===3)items.sort((a,b)=>distance(a)-distance(b));else if(order)items.sort((a,b)=>order===1?a.p-b.p:a.h-b.h);
 $('#heading').textContent=['Paniers à sauver','Mes favoris','Mes simulations'][page]+' ('+items.length+')';
-$('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'+pic(a)+'<span class="info"><b>'+a.name+'</b>'+meta(a)+'<small>'+(a.left===1?'<span class="smallstock">Dernier panier</span>':a.left+(a.left>1?' disponibles':' disponible'))+(a.stars?' · ★ '+a.stars+'/5':'')+'</small><span class="row"><span class="price">'+money(a.p)+' <del>'+money(a.old)+'</del></span><span class="pill">'+(state.own.some(o=>o.aid===a.id&&o.status==='waiting')?'Mon code':a.left?'Voir le panier':'Complet')+'</span></span></span></button><button class="heart" aria-label="Favori '+a.name+'" aria-pressed="'+fav.has(a.id)+'" onclick="toggle(fav,'+a.id+')">'+heart+'</button></article>').join('')||'<div><p>'+['Aucun panier pour ces critères.','Touche le cœur d’un panier pour le retrouver ici.','Aucune réservation simulée.'][page]+'</p><button class="action" onclick="clearFilters()">Voir tous les paniers</button></div>';
+$('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'+pic(a)+'<span class="info"><b>'+a.name+'</b>'+meta(a)+'<small>'+(a.left===1?'<span class="smallstock">Dernier panier</span>':a.left?a.left+' disponibles':'Complet')+(a.stars?' · ★ '+a.stars+'/5':'')+'</small><span class="row"><span class="price">'+money(a.p)+' <del>'+money(a.old)+'</del></span><span class="pill">'+(state.own.some(o=>o.aid===a.id&&o.status==='waiting')?'Mon code':a.left?'Voir le panier':'Complet')+'</span></span></span></button><button class="heart" aria-label="Favori '+a.name+'" aria-pressed="'+fav.has(a.id)+'" onclick="toggle(fav,'+a.id+')">'+heart+'</button></article>').join('')||'<div><p>'+['Aucun panier pour ces critères.','Touche le cœur d’un panier pour le retrouver ici.','Aucune réservation simulée.'][page]+'</p><button class="action" onclick="clearFilters()">Voir tous les paniers</button></div>';
 }
 $('#q').oninput=$('#city').onchange=$('#sort').onchange=render
 request();if(cloud)initProfile()
