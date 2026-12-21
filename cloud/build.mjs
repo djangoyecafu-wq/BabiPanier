@@ -1,3 +1,4 @@
+import {withPhotos} from './photos.mjs'
 import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import '../pilot/build.mjs'
@@ -30,5 +31,6 @@ src=src.slice(0,src.indexOf('  // These headers'))+`
 src=src.replace('offers:seed.map(a=>({...a,sid:0,qty:4,open:true}))','offers:[],hideExamples:true')
  .replace("case 'examples':check(","case 'examples':check(b.hide===true&&")
 assert(src.includes('offers:[],hideExamples:true')&&!src.includes('oai-authenticated')&&src.includes('await identity(req,env)'))
+src=withPhotos(src)
 mkdirSync('cloud/out',{recursive:true})
 write('cloud/out/worker.mjs',"import {identity} from '../access.mjs'\n"+src+'const html='+JSON.stringify(html)+';\n')

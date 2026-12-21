@@ -5,11 +5,17 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 const {default:worker}=await import('./out/worker.mjs')
 const db=new DatabaseSync(':memory:')
-for(const f of ['0000_clients','0001_pilot','0002_enrollment','0003_profile_version'])db.exec(readFileSync('pilot/'+f+'.sql','utf8'))
+for(const f of ['0000_clients','0001_pilot','0002_enrollment','0003_profile_version','0004_offer_photos'])db.exec(readFileSync('pilot/'+f+'.sql','utf8'))
 const env={TEAM_DOMAIN:'https://test.cloudflareaccess.com',ACCESS_AUD:'test',PILOT_OWNER:'boss@example.org',
- DB:{prepare(sql){const stmt=db.prepare(sql);return {first:()=>stmt.get()??null,bind:(...args)=>({run:()=>({meta:stmt.run(...args)}),first:()=>stmt.get(...args)??null})}}}}
-const photos=new Map()
-env.BUCKET={put:(k,v)=>photos.set(k,v),get:k=>({body:photos.get(k)}),delete:k=>photos.delete(k)}
+ DB:{prepare(sql){const stmt=db.prepare(sql);return {first:()=>stmt.get()??null,bind:(...args)=>({run:()=>({meta:stmt.run(...args.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x))}),first:()=>stmt.get(...args)??null})}}}}
+env.DB.batch=stmts=>{
+ db.exec('BEGIN')
+ try{
+  const result=stmts.map(stmt=>stmt.run())
+  db.exec('COMMIT')
+  return result
+ }catch(e){db.exec('ROLLBACK');throw e}
+}
 const alg={name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'}
 const pair=await crypto.subtle.generateKey(alg,true,['sign','verify'])
 globalThis.fetch=async url=>{
@@ -59,7 +65,10 @@ await act(shop,publish,400)
 await act(boss,review)
 const photo=Buffer.from([255,216,255,...Array(100).fill(0),255,217])
 const a=(await act(shop,{...publish,photo:'data:image/jpeg;base64,'+photo.toString('base64')})).offers[0]
-assert.equal((await call(one,'/api/photo?id='+a.id)).status,200)
+const image='/api/photo?id='+a.id
+assert.equal((await call('',image)).status,401)
+assert.deepEqual(Buffer.from(await (await call(one,image)).arrayBuffer()),photo)
+assert.equal(db.prepare('SELECT count(*) n FROM offer_photos').get().n,1)
 await run('request()')
 assert(run("data.length===1&&data[0].name==='Pain test'"))
 const order={op:'reserve',id:a.id,method:0,rev:(await state(one)).rev}
@@ -81,3 +90,13 @@ await act(shop,pickup,400)
 assert.equal((await state(other)).own[0].status,'picked')
 assert.equal((await state(shop)).offers[0].left,0)
 console.log('Retrait unique par le commerce OK')
+const nextPhoto={...publish,photo:'data:image/jpeg;base64,'+photo.toString('base64'),rev:(await state(shop)).rev}
+const competing=await Promise.all(['Pain A','Pain B'].map(name=>call(shop,'/api/pilot',{...nextPhoto,name})))
+assert.deepEqual(competing.map(x=>x.status).sort(),[200,409])
+assert.equal(db.prepare('SELECT count(*) n FROM offer_photos').get().n,2)
+const before=await state(shop)
+db.exec("CREATE TRIGGER stop_photo BEFORE INSERT ON offer_photos BEGIN SELECT RAISE(ABORT,'storage unavailable'); END;")
+assert.equal((await call(shop,'/api/pilot',{...nextPhoto,name:'Pain C',rev:before.rev})).status,503)
+assert.equal((await state(shop)).rev,before.rev)
+assert.equal((await state(one)).offers.length,2)
+console.log('Photos D1 · accès, collision et annulation de publication en cas de panne OK')
