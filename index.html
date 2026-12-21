@@ -37,12 +37,12 @@ body:has(dialog[open]){overflow:hidden}
 .sheet hr{border:0;border-top:1px solid #e1e9df;margin:16px 0}
 #extras .link{margin-right:10px}
 #extras{max-width:640px;margin:auto}#extras .stats{flex-wrap:wrap}
-</style>
+.tools{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:-6px 0 8px}.tools button{font-weight:650;font-size:13px;border-radius:14px;padding:0 12px;color:#085438;background:#e4f2e7}.tools #alerts{background:#ffead6;color:#894305}#entry input[type=file]{font-size:14px;padding:8px}#entry .action{margin-bottom:10px}#entry :disabled{opacity:.5}</style>
 <header><strong id="brand">Babi<span>Panier</span></strong><select id="city" aria-label="Commune"><option value="">Tout Abidjan</option></select></header>
-<div id="switch"></div><div id="bar"><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN • PILOTE V3</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><div>Sauve les invendus des commerces de ton quartier.</div></section>
+<div class="tools"><button id="persona" hidden onclick="chooseRole()"></button><button id="alerts" onclick="if(state)showUpdates()">Notifications</button></div><div id="switch"></div><div id="bar"><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN • PILOTE V4</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><div>Sauve les invendus des commerces de ton quartier.</div></section>
 <label id="search"><input id="q" type="search" placeholder="Panier, commerce, commune…" aria-label="Rechercher"></label><button id="near" onclick="locate()">Autour de moi</button><div role="status" id="notice"></div><div id="cats"></div></div>
 <div class="row"><h2 id="heading" aria-live="polite"></h2><select id="sort" aria-label="Trier"><option>Suggestions</option><option>Prix croissant</option><option>Retrait tôt</option><option disabled>Distance</option></select></div>
-<div id="extras"></div><div id="list"></div></main><footer>Offres fictives · Visuels générés par IA<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
+<div id="extras"></div><div id="list"></div></main><footer>Offres fictives · Visuels IA ou commerçants<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
 <script>
 const $=s=>document.querySelector(s),icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
 const heart=icon('M12 21 3 12C-2 5 7 0 12 7C17 0 26 5 21 12Z');
@@ -68,9 +68,8 @@ const seed=[
 const data=[];let page=0,cat=0;
 const dialog=$('dialog'),money=p=>p.toLocaleString('fr-FR')+' FCFA',norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function warn(){$('#warning').textContent='Stockage indisponible. Données limitées à cette page.'}
-function read(key){try{return new Set(JSON.parse(localStorage.getItem('babi2'+key)||'[]'))}catch{warn();return new Set()}}
-const fav=read(1),book=read(2);
-function toggle(set,id){set.has(id)?set.delete(id):set.add(id);try{localStorage.setItem('babi2'+(set===fav?1:2),JSON.stringify([...set]))}catch{warn()}render()}
+const fav=new Set()
+function toggle(set,id){return request({op:'favorite',id})}
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 function initial(){
  return {next:100,shops:[],offers:seed.map(a=>({...a,sid:0,qty:4,open:true})),sales:[],fee:15}
@@ -86,6 +85,13 @@ function change(s,b,user,admin){
  const num=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max
  const str=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max
  switch(b.op){
+ case 'favorite':{
+  check(a&&active(a)&&a.open)
+  s.favorites=s.favorites||[]
+  const found=s.favorites.some(x=>x.uid===user&&x.id===a.id)
+  if(found)s.favorites=s.favorites.filter(x=>x.uid!==user||x.id!==a.id)
+  else s.favorites.push({uid:user,id:a.id})
+  break}
  case 'apply':
   check(!shop&&str(b.name,40)&&str(b.area,50)&&num(b.city,0,9),'Vérifie les informations du commerce.')
   s.shops.push({id:s.next++,owner:user,status:'pending',name:b.name.trim(),area:b.area.trim(),city:b.city});break
@@ -120,7 +126,7 @@ function view(s,user,admin){
  const own=s.sales.filter(x=>x.client===user)
  const pro=x=>x.sid===0?admin:x.sid===shop?.id
  const clean=({code,client,attempts,...x})=>x
- return {admin,fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
+ return {admin,favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
  offers:s.offers.map(x=>{
  const visible=x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
  const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
@@ -132,13 +138,77 @@ function view(s,user,admin){
 }
 
 const cloud=false
+const person=(()=>{try{return ['buyer','seller'].includes(sessionStorage.getItem('bp-role'))?sessionStorage.getItem('bp-role'):'self'}catch{return 'self'}})()
+const endpoint=name=>'/api/'+name+'?as='+person
+const personKey=person==='self'?'demo':person
+function chooseRole(){
+ show('<div class="body"><h2>Changer de profil</h2><p>Profils de test séparés sur le même catalogue. Le fondateur conserve les droits administrateur.</p>'+['Fondateur','Cliente · Awa','Commerçant · Koffi'].map((title,i)=>action(title,'changeRole('+i+')')).join('')+'</div>')
+}
+function changeRole(i){
+ try{sessionStorage.setItem('bp-role',['self','buyer','seller'][i]);location.reload()}catch{toast('Stockage de session indisponible.')}
+}
+function activity(){
+ const items=[]
+ for(const m of state.shops)if(m.mine||m.status==='pending')items.push({key:'s'+m.id+m.status,text:esc(m.name)+' · '+names[m.status],page:m.mine?4:5})
+ for(const [list,dest] of [[state.own,2],[state.pro,4],[state.all.filter(x=>x.issue),5]]){
+  for(const o of list){
+   const label=dest===5?'Réclamation':dest===4?'Commande':'Panier'
+   items.push({key:dest+'-'+o.id+o.status+!!o.issue+!!o.resolved,text:label+' n° '+o.id+' · '+getOffer(o.aid).name+' · '+(o.issue?(o.resolved?'Réclamation traitée':'Signalement reçu'):names[o.status]),page:dest})
+  }
+ }
+ return items
+}
+function showUpdates(){
+ const list=activity()
+ save('seen'+person,list.map(x=>x.key))
+ show('<div class="body"><h2>Notifications</h2>'+(list.map(x=>'<div>'+link(x.text,'dialog.close();go('+x.page+')')+'</div>').join('')||'Aucune notification pour le moment.')+'</div>')
+ updateCount()
+}
+function updateCount(){
+ const seen=new Set(get('seen'+person,[])),count=activity().filter(x=>!seen.has(x.key)).length
+ $('#alerts').textContent='Notifications'+(count?' ('+count+')':'')
+}
+function share(id){
+ const a=state.offers.find(x=>x.id===id)
+ const message='BabiPanier · Démonstration — '+a.name+' chez '+a.shop+', '+a.city+' · '+money(a.p)+' · '+a.h+' h – '+(a.h+1)+' h. Offre de test, aucun retrait réel.'
+ window.open('https://wa.me/?text='+encodeURIComponent(message),'_blank','noopener,noreferrer')
+}
+async function resizePhoto(file){
+ if(!file?.size)return null
+ if(file.size>15000000||!file.type.startsWith('image/'))throw Error('Choisis une image de moins de 15 Mo.')
+ const url=URL.createObjectURL(file)
+ try{
+  const img=new Image()
+  img.src=url
+  await img.decode()
+  const canvas=document.createElement('canvas'),ratio=Math.min(1,900/Math.max(img.width,img.height))
+  canvas.width=Math.max(1,Math.round(img.width*ratio));canvas.height=Math.max(1,Math.round(img.height*ratio))
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
+  for(const q of [.8,.65,.45]){
+   const jpeg=canvas.toDataURL('image/jpeg',q)
+   if(jpeg.length<450000&&jpeg.startsWith('data:image/jpeg;base64,'))return jpeg
+  }
+  throw Error('Photo trop lourde.')
+ }finally{URL.revokeObjectURL(url)}
+}
+const photoInput='<label class="field">Ta photo du panier (facultatif)<input type="file" name="photo" accept="image/*"></label><small>La photo sera visible dans le catalogue test. Choisis uniquement une photo du panier, sans personne.</small><img alt="Aperçu du panier" id="sample" hidden style="width:100%;max-height:160px;object-fit:cover;border-radius:12px"><small id="imgStatus" role="status"></small>'
+function visual(a){
+ if(cloud&&a.photo)return 'url('+endpoint('photo')+'&amp;id='+a.id+')'
+ if(!cloud&&typeof a.photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo))return 'url('+a.photo+')'
+ return 'var(--p'+a.img+')'
+}
+function refresh(){
+ if(!state||document.hidden||busy||dialog.open||page===3||document.activeElement?.matches?.('input,select,textarea'))return
+ request(null,'',undefined,true)
+}
+
 const extra=$('#extras')
 const areas=['Angré','Zone 4','Niangon','Centre','Avenue 16','Abobo Centre','220 Logements','Locodjro','Grand Carrefour','Gonzagueville']
 const points=[[5.391,-3.99],[5.29,-3.982],[5.333,-4.105],[5.324,-4.021],[5.298,-4.01],[5.421,-4.019],[5.36,-4.026],[5.343,-4.055],[5.29,-3.955],[5.235,-3.901]]
 const modes=['Au retrait','Wave','Orange Money','MTN MoMo','Moov Money']
 function get(key,otherwise){try{return JSON.parse(localStorage.getItem('bp21'+key))??otherwise}catch{return otherwise}}
 function save(key,value){try{localStorage.setItem('bp21'+key,JSON.stringify(value))}catch{warn()}}
-let profile=cloud?null:get('user',null),ready=!cloud,position=null
+let profile=cloud?null:get('user'+person,null),ready=!cloud,position=null
 function distance(a){
  if(!position)return ''
  const [y,x]=points[cities.indexOf(a.city)]
@@ -182,25 +252,34 @@ const number=(title,name,value,max=999999,min=1)=>'<label class="field">'+title+
 function toast(t){
  $('#msg').textContent=t;$('#msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#msg').hidden=true,4200)
 }
-async function request(body,notice='',next){
+async function request(body,notice='',next,quiet=false){
  if(busy)return
  busy=true
  try{
  let result
  if(cloud){
-  const res=await fetch('/api/pilot',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,rev:state.rev})}:{cache:'no-store'})
+  const res=await fetch(endpoint('pilot'),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,rev:state.rev})}:{cache:'no-store'})
   result=await res.json()
   if(!res.ok)throw Error(result.error||'Accès indisponible.')
  }else{
   const s=get('pilot',null)||initial()
   let error
-  if(body){error=change(s,body,'demo',true);save('pilot',s)}
-  result={...view(s,'demo',true),error}
+  if(body){
+   error=change(s,body,personKey,person==='self')
+   if(body.op==='publish'&&body.photo)s.offers[0].photo=body.photo
+   s.rev=(s.rev||0)+1
+   try{localStorage.setItem('bp21pilot',JSON.stringify(s))}catch{throw Error('Stockage saturé. Essaie une photo plus légère.')}
+  }
+  result={...view(s,personKey,person==='self'),founder:true,rev:s.rev||0,error}
  }
+ if(quiet&&(state.rev===result.rev||dialog.open||page===3||document.activeElement?.matches?.('input,select,textarea')))return
  state=result
+ fav.clear()
+ for(const id of result.favorites)fav.add(id)
  data.splice(0,data.length,...state.offers.map(a=>({...a,name:esc(a.name),shop:esc(a.shop),desc:esc(a.desc),area:esc(a.area||'')})))
  if(dialog.open)dialog.close()
  if(next!==undefined&&!result.error)go(next);else render()
+ if(quiet)toast('Catalogue et notifications actualisés.')
  if(result.error||notice)toast(result.error||notice)
  }catch(e){
  const message=e.message||'Connexion impossible. Actualise.'
@@ -210,6 +289,9 @@ async function request(body,notice='',next){
  }finally{busy=false}
 }
 function switcher(){
+ $('#persona').hidden=!state.founder
+ $('#persona').textContent=({self:'Fondateur',buyer:'Awa · Cliente',seller:'Koffi · Pro'})[person]+' ▾'
+ updateCount()
  $('#switch').innerHTML=['Client','Pro','Admin'].map((t,i)=>i===2&&!state.admin?'':'<button class="'+((page<4?0:page-3)===i?'on':'')+'" onclick="go('+[0,4,5][i]+')">'+t+'</button>').join('')
  $('#bar span').textContent=cloud?'Pilote privé · Paiements simulés':'Démo locale · Rôles simulés'
 }
@@ -219,7 +301,7 @@ function stats(){
 }
 function detail(i){
  const a=getOffer(i),o=state.own.find(o=>o.aid===i&&o.status==='waiting')
- show(pic(a)+'<div class="body"><h2>'+a.name+'</h2>'+a.desc+meta(a)+link('Voir le commerce','shop('+i+')')+'<p class="price">'+money(a.p)+' · '+a.left+' disponible(s)</p><small>Économie de '+money(a.old-a.p)+'</small>'+select('Mode simulé','mode',modes)+'<p class="alert">Test uniquement. Aucun paiement ni retrait réel.</p>'+(o?action('Voir mon code','dialog.close();go(2)'):a.left?action('Réserver un panier','reserve('+i+')'):'Complet')+'</div>')
+ show(pic(a)+'<div class="body"><h2>'+a.name+'</h2>'+a.desc+meta(a)+link('Voir le commerce','shop('+i+')')+' '+link('Partager via WhatsApp','share('+i+')')+'<p class="price">'+money(a.p)+' · '+a.left+' disponible(s)</p><small>Économie de '+money(a.old-a.p)+'</small>'+select('Mode simulé','mode',modes)+'<p class="alert">Test uniquement. Aucun paiement ni retrait réel.</p>'+(o?action('Voir mon code','dialog.close();go(2)'):a.left?action('Réserver un panier','reserve('+i+')'):'Complet')+'</div>')
 }
 function reserve(id){request({op:'reserve',id,method:+$('select[name=mode]').value},'Panier réservé pour le test.',2)}
 function cancel(id){request({op:'cancel',id},'Annulation enregistrée. Stock rétabli.')}
@@ -248,15 +330,29 @@ function reportIssue(id){modalForm('Réclamation',field('Décris le problème sa
 function resolveIssue(id){request({op:'resolve',id},'Réclamation traitée.')}
 function applyShop(){modalForm('Mon commerce',field('Nom fictif','name',40)+select('Commune','city',cities)+field('Quartier ou repère fictif','area',50),'Demander la validation',f=>request({op:'apply',...f,city:+f.city},'Dossier transmis à l’administration.'))}
 function publish(id){
+ let photo=null,version=0
  const a=getOffer(id)||{}
- modalForm('Publier un panier',field('Nom','name',48,a.name?state.offers.find(x=>x.id===id).name:'')+field('Contenu possible','desc',120,a.desc?state.offers.find(x=>x.id===id).desc:'')+select('Catégorie','kind',cats.slice(1),(a.k||1)-1)+select('Visuel','img',['Viennoiseries','Poulet','Fruits','Légumes','Pains','Alloco'],a.img)+number('Quantité','qty',a.qty||5,99)+number('Valeur en FCFA','old',a.old||5000)+number('Prix réduit en FCFA','p',a.p||2000)+select('Retrait • heure d’Abidjan','hour',Array.from({length:15},(_,i)=>(i+8)+' h – '+(i+9)+' h'),(a.h||18)-8),'Publier dans le catalogue test',f=>request({op:'publish',name:f.name.trim(),desc:f.desc.trim(),k:+f.kind+1,img:+f.img,qty:+f.qty,old:+f.old,p:+f.p,h:+f.hour+8},'Offre publiée.'))
+ modalForm('Publier un panier',field('Nom','name',48,a.name?state.offers.find(x=>x.id===id).name:'')+field('Contenu possible','desc',120,a.desc?state.offers.find(x=>x.id===id).desc:'')+select('Catégorie','kind',cats.slice(1),(a.k||1)-1)+photoInput+select('Visuel de secours','img',['Viennoiseries','Poulet','Fruits','Légumes','Pains','Alloco'],a.img)+number('Quantité','qty',a.qty||5,99)+number('Valeur en FCFA','old',a.old||5000)+number('Prix réduit en FCFA','p',a.p||2000)+select('Retrait • heure d’Abidjan','hour',Array.from({length:15},(_,i)=>(i+8)+' h – '+(i+9)+' h'),(a.h||18)-8),'Publier dans le catalogue test',f=>request({op:'publish',photo,name:f.name.trim(),desc:f.desc.trim(),k:+f.kind+1,img:+f.img,qty:+f.qty,old:+f.old,p:+f.p,h:+f.hour+8},'Offre publiée.'))
+ const file=$('#entry input[type=file]'),btn=$('#entry button'),preview=$('#sample'),status=$('#imgStatus')
+ file.onchange=async()=>{
+  const token=++version
+  photo=null;btn.disabled=true;preview.hidden=true;status.textContent='Préparation…'
+  try{
+   const jpeg=await resizePhoto(file.files[0])
+   if(token!==version)return
+   photo=jpeg
+   if(photo){preview.src=photo;preview.hidden=false}
+   status.textContent=photo?'Photo prête.':'Visuel de secours sélectionné.'
+  }catch{if(token===version){file.value='';status.textContent='Image non prise en charge. Essaie un JPEG ou un PNG de moins de 15 Mo.'}}
+  finally{if(token===version)btn.disabled=false}
+ }
 }
 function pause(id){request({op:'pause',id},'Visibilité mise à jour.')}
 function merchant(){
  const m=ownShop()
  let h='<h2>BabiPanier Pro</h2>'
- if(!m)h+='<p>Enregistre un commerce fictif, puis fais valider sa fiche dans Admin.</p>'+action('Inscrire un commerce','applyShop()')
- else h+=tag(names[m.status])+'<br><b>'+esc(m.name)+'</b><small>'+esc(m.area)+' · '+cities[m.city]+'</small>'+(m.status==='ok'?action('Créer un panier','publish()'):'<p>Publication désactivée. Consulte l’espace Admin pour la validation.</p>')
+ if(!m)h+='<p>Enregistre un commerce fictif, puis attends la validation du fondateur.</p>'+action('Inscrire un commerce','applyShop()')
+ else h+=tag(names[m.status])+'<br><b>'+esc(m.name)+'</b><small>'+esc(m.area)+' · '+cities[m.city]+'</small>'+(m.status==='ok'?action('Créer un panier','publish()'):'<p>Publication désactivée. Le fondateur gère la validation.</p>')
  const mine=data.filter(a=>a.sid===m?.id)
  const paid=state.pro.filter(o=>o.sid===m?.id&&o.status==='picked')
  if(m?.status==='ok')h+='<div class="stats"><div><b>'+money(sum(paid,'amount')-sum(paid,'fee'))+'</b>Net simulé</div><div><b>'+state.fee+' %</b>Commission test</div></div>'+mine.map(a=>'<hr><b>'+a.name+'</b><small>'+a.left+' / '+a.qty+' restants · '+money(a.p)+'</small>'+link(a.open?'Masquer':'Réactiver','pause('+a.id+')')+link('Republier une copie','publish('+a.id+')')).join('')
@@ -281,14 +377,14 @@ function account(){
 function myCity(){go(0);$('#city').value=cities[profile.city];render()}
 function askDelete(){show('<div class="body"><h2>Supprimer ton profil ?</h2>Ton pseudo et ta commune seront effacés. Tes commandes de test et ton commerce seront conservés.'+action('Supprimer le profil','dialog.close();changeProfile(null)')+'</div>')}
 async function clientAPI(value){
- const response=await fetch('/api/client',value===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value||{remove:true})})
+ const response=await fetch(endpoint('client'),value===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value||{remove:true})})
  if(!response.ok)throw Error()
  return response.json()
 }
 async function changeProfile(value){
  try{
  if(cloud)profile=await clientAPI(value)
- else{profile=value;save('user',value)}
+ else{profile=value;save('user'+person,value)}
  if(page===3){account();$('#saved').textContent=value?'Profil enregistré.':'Profil supprimé.'}
  }catch{if($('#saved'))$('#saved').textContent='Enregistrement impossible. Réessaie.'}
 }
@@ -298,7 +394,7 @@ async function initProfile(){
 }
 let cloudError=false
 function go(i){page=i;cat=0;$('#q').value=$('#city').value='';$('#sort').selectedIndex=position?3:0;render();scrollTo(0,0)}
-const pic=a=>'<span class="pic" style="background-image:var(--p'+a.img+')"><span class="discount">−'+Math.round(100-100*a.p/a.old)+' %</span></span>';
+const pic=a=>'<span class="pic" style="background-image:'+visual(a)+'"><span class="discount">−'+Math.round(100-100*a.p/a.old)+' %</span></span>';
 const meta=a=>'<small>'+a.shop+' · '+a.city+(position?' · ≈ '+distance(a).toFixed(1)+' km':'')+'</small><small>Retrait de '+a.h+' h à '+(a.h+1)+' h</small>';
 function render(){
  if(!state)return;switcher();$('nav').hidden=page>=4;
@@ -310,12 +406,17 @@ $('#sort').hidden=$('#heading').hidden=page>=2
  extra.innerHTML=''
  if(page>=2){$('#list').innerHTML='';if(page===2)extra.innerHTML='<h2>Mes paniers</h2>'+stats()+(state.own.map(o=>row(o,'client')).join('')||box('Aucune réservation.'+action('Explorer','go(0)')));else if(page===3)account();else if(page===4)merchant();else adminPage();return}
  $('#cats').innerHTML=cats.map((s,i)=>'<button aria-pressed="'+(cat===i)+'" onclick="cat='+i+';render()">'+s+'</button>').join('');
-let items=data.filter(a=>a.visible).filter(a=>page?(page===1?fav:book).has(a.id):(!cat||a.k===cat)&&(!$('#city').value||a.city===$('#city').value)&&norm([a.name,a.shop,a.city,a.desc,cats[a.k]].join(' ')).includes(norm($('#q').value.trim())));
+let items=data.filter(a=>a.visible).filter(a=>page?(page===1?fav:new Set()).has(a.id):(!cat||a.k===cat)&&(!$('#city').value||a.city===$('#city').value)&&norm([a.name,a.shop,a.city,a.desc,cats[a.k]].join(' ')).includes(norm($('#q').value.trim())));
 let order=$('#sort').selectedIndex;if(order===3)items.sort((a,b)=>distance(a)-distance(b));else if(order)items.sort((a,b)=>order===1?a.p-b.p:a.h-b.h);
 $('#heading').textContent=['Paniers à sauver','Mes favoris','Mes simulations'][page]+' ('+items.length+')';
 $('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'+pic(a)+'<span class="info"><b>'+a.name+'</b>'+meta(a)+'<small>'+a.left+' disponible(s)'+(a.stars?' · ★ '+a.stars+'/5':'')+'</small><span class="row"><span class="price">'+money(a.p)+' <del>'+money(a.old)+'</del></span><span class="pill">'+(state.own.some(o=>o.aid===a.id&&o.status==='waiting')?'Mon code':a.left?'Réserver':'Complet')+'</span></span></span></button><button class="heart" aria-label="Favori '+a.name+'" aria-pressed="'+fav.has(a.id)+'" onclick="toggle(fav,'+a.id+')">'+heart+'</button></article>').join('')||'<div><p>'+['Aucun panier pour ces critères.','Touche le cœur d’un panier pour le retrouver ici.','Aucune réservation simulée.'][page]+'</p><button class="action" onclick="go(0)">Voir tous les paniers</button></div>';
 }
 $('#q').oninput=$('#city').onchange=$('#sort').onchange=render
 request();if(cloud)initProfile()
+if(typeof window!=='undefined'){
+ window.setInterval(refresh,20000)
+ window.addEventListener('focus',refresh)
+ window.addEventListener('storage',e=>{if(e.key==='bp21pilot')refresh()})
+}
 </script>
 </html>

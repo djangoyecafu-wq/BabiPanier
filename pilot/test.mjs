@@ -54,3 +54,48 @@ assert(r.all[0].resolved)
 await ask('admin',{...review,status:'paused'})
 assert(!(await ask('a2')).offers.some(x=>x.id===id))
 console.log('stock, rôles, validation, retrait, commission, avis, réclamation OK')
+const bucket=new Map()
+env.BUCKET={put:(k,v)=>bucket.set(k,v),get:k=>bucket.has(k)?{body:bucket.get(k)}:null,delete:k=>bucket.delete(k)}
+async function trial(person,body,expected=200,user='admin',endpoint='pilot'){
+ const req=new Request('https://test.local/api/'+endpoint+'?as='+person,{headers:{'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@test.local',origin:'https://test.local','content-type':'application/json'},method:body?'POST':'GET',body:body?JSON.stringify({rev,...body}):undefined})
+ const res=await worker.fetch(req,env)
+ assert.equal(res.status,expected)
+ if(!res.ok)return
+ const x=await res.json()
+ rev=x?.rev??rev
+ return x
+}
+await trial('seller',null,403,'other')
+await trial('buyer',null,403,'other','client')
+await trial('invalid',null,403)
+const applicant=await trial('seller',{op:'apply',name:'Koffi',area:'Cité',city:2})
+assert(!applicant.admin)
+const permit={op:'review',id:applicant.shops[0].id,status:'ok'}
+await trial('seller',permit,400)
+await trial('self',permit)
+const offer={op:'publish',name:'Test',desc:'Démo',k:1,p:1000,old:3000,h:18,img:0,qty:2}
+await trial('seller',{...offer,photo:'data:text/html;base64,YnA='},400)
+const fake=Buffer.concat([Buffer.from([255,216,255]),Buffer.alloc(100),Buffer.from([255,217])])
+const created=await trial('seller',{...offer,photo:'data:image/jpeg;base64,'+fake.toString('base64')})
+const aid=created.offers[0].id
+async function photo(as,status,user='admin'){
+ const r=await worker.fetch(new Request('https://test.local/api/photo?id='+aid+'&as='+as,{headers:{'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@test.local'}}),env)
+ assert.equal(r.status,status)
+ if(status===200)assert.deepEqual(Buffer.from(await r.arrayBuffer()),fake)
+}
+await photo('buyer',200)
+await photo('seller',403,'stranger')
+await trial('seller',{op:'pause',id:aid})
+await photo('buyer',404);await photo('seller',200)
+await trial('seller',{op:'pause',id:aid})
+await trial('buyer',{op:'favorite',id:aid})
+assert(!(await trial('seller')).favorites.includes(aid))
+assert((await trial('buyer')).favorites.includes(aid))
+const ticket=(await trial('buyer',{op:'reserve',id:aid,method:1})).own[0]
+assert(!(await trial('seller')).pro[0].code)
+assert.equal((await trial('self')).own.length,0)
+await trial('seller',{op:'pickup',id:ticket.id,code:ticket.code})
+assert.equal((await trial('buyer')).own[0].status,'picked')
+await trial('buyer',{nickname:'Awa',city:1},200,'admin','client')
+assert.equal(await trial('seller',null,200,'admin','client'),null)
+console.log('Profils séparés, droits, photos, favoris et commande V4 OK')
