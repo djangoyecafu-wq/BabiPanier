@@ -138,3 +138,7 @@ Chaque nouvelle répétition crée un bilan dans Admin. Les commandes antérieur
 Sur la démo statique, ajouter #demo à l’adresse de prévisualisation pour ouvrir uniquement la présentation locale. Les trois parcours sont indépendants des commandes et du stock. Le lien ne donne aucun droit sur le pilote privé.
 
 Dans le pilote privé, Admin → Prospection propose la démonstration, un message pour Wave et un bilan par enseigne. L’équipe autorisée à vérifier les commerces peut également enregistrer les résultats de visite. Un refus clôt la fiche et enlève la relance. Aucun envoi automatique.
+
+## V8.3 — Marcory
+
+La tournée privée présente cinq pistes à vérifier. Les membres habilités peuvent ouvrir la source, appeler et enregistrer une fiche. Aucun envoi automatique ni publication au catalogue. Conserver les indices des pistes déjà enregistrées.
