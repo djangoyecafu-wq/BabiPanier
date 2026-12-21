@@ -126,3 +126,9 @@ Essai recommandé avec trois comptes autorisés
 4. Signaler une difficulté et vérifier son traitement par Opérations. Le fondateur contrôle le journal puis termine la répétition.
 
 Si les chiffres divergent, arrêter la répétition et conserver les références de test. Ne pas accepter de fonds. Le registre de préproduction peut reprendre une session Wave connue après une interruption en vérifiant côté serveur sa référence, sa devise et son montant. Aucune route publique de paiement. Vérifier le compte marchand et les notifications du prestataire, les remboursements, la logistique, les conditions commerciales, les appareils et les accès avant toute ouverture.
+
+## V8.1 — Suivi des essais
+
+Dans Admin, Prospection permet au fondateur et aux membres disposant du droit de vérification des commerces de suivre une enseigne par commune. Indiquer uniquement le nom commercial et l’agence. Aucun renseignement personnel. La cloche affiche les relances à échéance lors de la consultation de l’application. Aucun envoi automatique. Le bouton de présentation ouvre un texte pour les visites. Une fiche de prospection ne donne aucun accès et ne valide aucun commerce.
+
+Chaque nouvelle répétition crée un bilan dans Admin. Les commandes antérieures restent dans les totaux généraux. Le rattachement se fait à la réservation. Après la fin de la séance, un retrait, une annulation ou une réclamation met à jour son bilan.

@@ -69,8 +69,10 @@ function change(s,b,user,admin,permission=null){
   check(admin&&typeof b.enabled==='boolean')
   if(b.enabled&&!s.rehearsal){
    check(s.offers.some(x=>x.sid&&active(x)&&x.open&&!x.blocked&&!slotClosed(x)&&available(s,x)>0),'Publie d’abord une offre partenaire disponible.')
+   s.runs??=[]
+   s.runs.unshift({id:s.next++,start:Date.now()})
    s.previousHide=!!s.hideExamples;s.hideExamples=true;s.rehearsal=true
-  }else if(!b.enabled&&s.rehearsal){s.hideExamples=s.previousHide;s.rehearsal=false}
+  }else if(!b.enabled&&s.rehearsal){if(s.runs?.length)s.runs[0].end=Date.now();s.hideExamples=s.previousHide;s.rehearsal=false}
   break
  case 'examples':check(!s.rehearsal&&admin&&typeof b.hide==='boolean');s.hideExamples=b.hide;break
  case 'clubCode':case 'joinClub':case 'reward':clubAction(s,b,user);break
@@ -129,7 +131,7 @@ function change(s,b,user,admin,permission=null){
   if(express)check(num(b.zone,0,cities.length-1)&&num(b.spot,0,2),'Sélectionne un point de livraison fictif.')
   const charge=express?shipping(a,b.zone):0
   const amount=count*a.p
-  s.sales.unshift({id:s.next++,aid:a.id,sid:a.sid,client:user,method:b.method,count,express,charge,...(express?{zone:b.zone,spot:b.spot,step:0}:{}),code:crypto.randomUUID().slice(0,8).toUpperCase(),amount,fee:Math.round(a.p*s.fee/100)*count,status:'waiting',time:Date.now(),attempts:0});break}
+  s.sales.unshift({...(s.rehearsal&&s.runs?.length?{run:s.runs[0].id}:{}),id:s.next++,aid:a.id,sid:a.sid,client:user,method:b.method,count,express,charge,...(express?{zone:b.zone,spot:b.spot,step:0}:{}),code:crypto.randomUUID().slice(0,8).toUpperCase(),amount,fee:Math.round(a.p*s.fee/100)*count,status:'waiting',time:Date.now(),attempts:0});break}
  case 'advance':{
   check(o?.express&&o.status==='waiting'&&o.step===b.step&&active(o)&&!s.offers.find(x=>x.id===o.aid)?.blocked,'Étape indisponible.')
   if(o.step===0)check(owns(o)||admin||(!o.sid&&o.client===user))
@@ -161,7 +163,7 @@ function view(s,user,admin){
  const own=s.sales.filter(x=>x.client===user)
  const pro=x=>x.sid===0?admin:x.sid===shop?.id
  const clean=({code,client,attempts,spot,...x})=>x
- return {admin,rehearsal:!!s.rehearsal,hideExamples:!!s.hideExamples,club:memberSummary(s,user),favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
+ return {admin,...(admin?{runs:s.runs||[]}:{}),rehearsal:!!s.rehearsal,hideExamples:!!s.hideExamples,club:memberSummary(s,user),favorites:(s.favorites||[]).filter(x=>x.uid===user).map(x=>x.id),fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
  offers:s.offers.map(x=>{
  const visible=(!s.hideExamples||!!x.sid)&&!x.blocked&&!slotClosed(x)&&x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
  const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
@@ -191,6 +193,22 @@ async function staffContext(s,req,uid,email,admin){
 }
 function staffChange(s,b,uid,admin,ctx,ownerEmail){
  const {member,hash,can}=ctx
+ if(b.op==='visit'){
+  check(admin||can('shops'))
+  const name=typeof b.name==='string'?b.name.trim().replace(/\s+/g,' '):''
+  check(name&&name.length<=60&&Number.isInteger(b.city)&&cities[b.city]&&Number.isInteger(b.stage)&&b.stage>=0&&b.stage<=4,'Vérifie la fiche du commerce.')
+  const date=b.stage<3?b.date:''
+  if(b.stage<3)check(typeof date==='string'&&/^\d{4}-\d\d-\d\d$/.test(date)&&date>=dayAt()&&date<=dayAt(365)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date,'Choisis une date valide dans les 365 prochains jours.')
+  s.visits??=[]
+  const old=s.visits.find(x=>x.id===b.id)
+  check(b.id===undefined||old)
+  check(!s.visits.some(x=>x!==old&&x.city===b.city&&x.name.toLowerCase()===name.toLowerCase()),'Cette enseigne figure déjà dans cette commune.')
+  const row=old||{id:s.next++}
+  Object.assign(row,{name,city:b.city,stage:b.stage,date})
+  if(!old)s.visits.push(row)
+  record(s,admin?'Fondateur':member.email,'visit',row.id)
+  return
+ }
  if(b.op==='setupTeam'){
   check(admin&&!s.team?.length,'Des collaborateurs sont déjà enregistrés.')
   for(const [role,email,rights] of [['field',b.field,['shops','offers','orders']],['ops',b.ops,['orders','support','offers']]]){
@@ -279,6 +297,7 @@ function staffChange(s,b,uid,admin,ctx,ownerEmail){
 function staffView(s,uid,admin,ctx){
  const v=view(s,uid,admin)
  const {member,own,active,can}=ctx
+ if(admin||can('shops'))v.visits=s.visits||[]
  if(admin){
   v.team=(s.team||[]).map(({id,email,role,rights,session,lastApproval})=>({id,email,role,rights,lastApproval,...(session?.until>Date.now()?{until:session.until,request:session.request,approved:session.approved}:{})}))
   v.history=s.history||[]
