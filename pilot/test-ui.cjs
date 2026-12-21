@@ -1,0 +1,20 @@
+const vm=require('vm'),assert=require('assert'),html=require('fs').readFileSync('index.html','utf8'),storage=new Map()
+function load(){
+const elements={},document={querySelector:s=>elements[s]??={options:[{},{},{},{}],insertAdjacentHTML(){},value:'',add(){},showModal(){this.open=true},close(){this.open=false}}}
+const ctx=vm.createContext({document,crypto,setTimeout,clearTimeout,Option:class{},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},scrollTo(){}})
+vm.runInContext(html.split('<script>')[1].split('</script>')[0],ctx)
+return s=>vm.runInContext(s,ctx)
+}
+let run=load()
+const count=n=>assert.equal(run("($('#list').innerHTML.match(/<article>/g)||[]).length"),n)
+count(12)
+run("$('#city').value='Cocody';render()");count(3)
+run("$('#q').value='attieke';render()");count(1)
+run('toggle(fav,1)');run=load();run('go(1)');count(1)
+run("go(0);detail(1);reserve(1);go(2)")
+assert(run("extra.innerHTML.includes('Code de retrait')"))
+run("go(3);go(4);applyShop();go(5);adminPage()")
+assert(run("extra.innerHTML.includes('Administration')"))
+run("request({op:'apply',name:'Test',area:'Z',city:1});go(5);review(100,'ok');go(4);publish()")
+assert(run("dialog.innerHTML.includes('Publier un panier')"))
+console.log('UI OK')

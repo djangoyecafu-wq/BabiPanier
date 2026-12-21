@@ -1,0 +1,1 @@
+CREATE TABLE clients (owner TEXT PRIMARY KEY NOT NULL, nickname TEXT NOT NULL, city TEXT NOT NULL);

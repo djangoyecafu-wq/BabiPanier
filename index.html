@@ -22,9 +22,24 @@ label,article,nav,dialog{background:white;border:1px solid #e3e8df;border-radius
 #extras .sheet{max-width:640px;margin:auto}dialog{overscroll-behavior:contain}
 body:has(dialog[open]){overflow:hidden}
 @media(max-width:375px){.info{padding:12px}.price{font-size:16px}nav{padding-inline:3px}nav button{font-size:10px}}
+#switch{display:flex;padding:4px;background:#e8efe7;border-radius:16px;margin:0 0 14px;gap:3px}
+#switch button{flex:1;font-size:14px;font-weight:650;border-radius:12px}
+#switch .on{background:#086044;color:white}
+#sync{font-size:12px;color:#526960;padding:0 2px}
+#bar{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#526960}
+#bar button{text-decoration:underline;font-size:13px}
+#extras .sheet{margin-bottom:12px}
+#extras h3{margin:18px 0 8px}#extras .sheet h3:first-child{margin-top:0}
+.ticket{background:#e8f5ec;padding:16px;border:1px dashed #85ac94;border-radius:14px;margin:10px 0}
+.ticket b{font-size:23px;letter-spacing:3px;display:block}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:#87400a;background:#fff0d9;border-radius:25px;padding:5px 10px;margin-bottom:8px}
+#msg{position:fixed;top:10px;z-index:10;left:50%;transform:translateX(-50%);background:#143f32;color:white;padding:13px 18px;border-radius:16px;width:min(92%,460px);text-align:center}
+.sheet hr{border:0;border-top:1px solid #e1e9df;margin:16px 0}
+#extras .link{margin-right:10px}
+#extras{max-width:640px;margin:auto}#extras .stats{flex-wrap:wrap}
 </style>
 <header><strong id="brand">Babi<span>Panier</span></strong><select id="city" aria-label="Commune"><option value="">Tout Abidjan</option></select></header>
-<main><div id="browse"><section><small>ABIDJAN • DÉMO 2.1</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><div>Sauve les invendus des commerces de ton quartier.</div></section>
+<div id="switch"></div><div id="bar"><span>Connexion au catalogue…</span><button onclick="request(null,'Catalogue actualisé')">↻ Actualiser</button></div><div hidden role="status" id="msg"></div><main><div id="browse"><section><small>ABIDJAN • PILOTE V3</small><h1>Mange mieux.<br><em>Dépense moins.</em></h1><div>Sauve les invendus des commerces de ton quartier.</div></section>
 <label id="search"><input id="q" type="search" placeholder="Panier, commerce, commune…" aria-label="Rechercher"></label><button id="near" onclick="locate()">Autour de moi</button><div role="status" id="notice"></div><div id="cats"></div></div>
 <div class="row"><h2 id="heading" aria-live="polite"></h2><select id="sort" aria-label="Trier"><option>Suggestions</option><option>Prix croissant</option><option>Retrait tôt</option><option disabled>Distance</option></select></div>
 <div id="extras"></div><div id="list"></div></main><footer>Offres fictives · Visuels générés par IA<br>Aucun paiement ni retrait réel.<div id="warning"></div></footer><nav></nav><dialog aria-label="Réservation"></dialog>
@@ -36,7 +51,7 @@ $('#search').insertAdjacentHTML('afterbegin',icon('M17 17L22 22M18 10A8 8 0 1 1 
 const cities='Cocody Marcory Yopougon Plateau Treichville Abobo Adjamé Attécoubé Koumassi Port-Bouët'.split(' ');
 cities.slice().sort((a,b)=>a.localeCompare(b,'fr')).forEach(c=>$('#city').add(new Option(c,c)));
 const cats=['Tous','Boulangerie','Restaurant','Épicerie'];
-const data=[
+const seed=[
 ['Douceurs du matin','Boulangerie du quartier',0,1,1500,4500,16,0,'Croissants et pains au chocolat'],
 ['Poulet braisé & attiéké','Saveurs de Babi',0,2,2500,6000,19,1,'Poulet grillé, attiéké et crudités'],
 ['Panier du marché','Le Verger',0,3,2000,5000,17,2,'Mangues, bananes et ananas'],
@@ -50,26 +65,80 @@ const data=[
 ['Pain à partager','Four du Sud',8,1,900,1800,18,4,'Pains assortis'],
 ['Poulet du littoral','Côté plage',9,2,2000,5000,19,1,'Poulet et attiéké']
 ].map(([name,shop,c,k,p,old,h,img,desc],id)=>({name,shop,city:cities[c],k,p,old,h,img,desc,id}));
-let page=0,cat=0;
+const data=[];let page=0,cat=0;
 const dialog=$('dialog'),money=p=>p.toLocaleString('fr-FR')+' FCFA',norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function warn(){$('#warning').textContent='Stockage indisponible. Données limitées à cette page.'}
 function read(key){try{return new Set(JSON.parse(localStorage.getItem('babi2'+key)||'[]'))}catch{warn();return new Set()}}
 const fav=read(1),book=read(2);
 function toggle(set,id){set.has(id)?set.delete(id):set.add(id);try{localStorage.setItem('babi2'+(set===fav?1:2),JSON.stringify([...set]))}catch{warn()}render()}
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
+function initial(){
+ return {next:100,shops:[],offers:seed.map(a=>({...a,sid:0,qty:4,open:true})),sales:[],fee:15}
+}
+function available(s,a){return a.qty-s.sales.filter(o=>o.aid===a.id&&o.status!=='cancelled').length}
+function check(ok,msg='Action non autorisée.'){if(!ok)throw new Error(msg)}
+function change(s,b,user,admin){
+ const shop=s.shops.find(x=>x.owner===user)
+ const a=s.offers.find(x=>x.id===b.id)
+ const o=s.sales.find(x=>x.id===b.id)
+ const active=x=>!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok')
+ const owns=x=>x&&(x.sid===0?admin:shop?.id===x.sid)
+ const num=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max
+ const str=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max
+ switch(b.op){
+ case 'apply':
+  check(!shop&&str(b.name,40)&&str(b.area,50)&&num(b.city,0,9),'Vérifie les informations du commerce.')
+  s.shops.push({id:s.next++,owner:user,status:'pending',name:b.name.trim(),area:b.area.trim(),city:b.city});break
+ case 'review':{
+  const m=s.shops.find(x=>x.id===b.id)
+  check(admin&&m&&['ok','paused','refused'].includes(b.status))
+  m.status=b.status;break}
+ case 'publish':
+  check(shop?.status==='ok')
+  check(str(b.name,48)&&str(b.desc,120)&&num(b.p,1,999998)&&num(b.old,b.p+1,999999)&&num(b.qty,1,99)&&num(b.img,0,5)&&num(b.k,1,3)&&num(b.h,8,22),'Vérifie le prix réduit, le stock et le contenu.')
+  s.offers.unshift({id:s.next++,sid:shop.id,name:b.name,desc:b.desc,shop:shop.name,area:shop.area,city:cities[shop.city],p:b.p,old:b.old,qty:b.qty,img:b.img,k:b.k,h:b.h,open:true});break
+ case 'pause':check(a&&owns(a)&&active(a));a.open=!a.open;break
+ case 'fee':check(admin&&num(b.fee,0,30),'Choisis un taux entre 0 et 30 %.');s.fee=b.fee;break
+ case 'reserve':
+  check(a&&a.open&&active(a)&&available(s,a)>0,'Panier indisponible. Actualise le catalogue.')
+  check(num(b.method,0,4)&&!s.sales.some(x=>x.client===user&&x.aid===a.id&&x.status==='waiting'),'Déjà réservé.')
+  s.sales.unshift({id:s.next++,aid:a.id,sid:a.sid,client:user,method:b.method,code:crypto.randomUUID().slice(0,8).toUpperCase(),amount:a.p,fee:Math.round(a.p*s.fee/100),status:'waiting',time:Date.now(),attempts:0});break
+ case 'cancel':check(o&&o.status==='waiting'&&(o.client===user||owns(o)||admin));o.status='cancelled';break
+ case 'pickup':
+  check(o&&owns(o)&&active(o)&&o.status==='waiting','Retrait indisponible.')
+  check(o.attempts<5,'Trop d’essais. Annule puis renouvelle la réservation.')
+  if(o.code!==b.code){o.attempts++;return 'Code incorrect. Il reste '+(5-o.attempts)+' essai(s).'}
+  o.status='picked';break
+ case 'rate':check(o&&o.client===user&&o.status==='picked'&&num(b.rating,1,5));o.rating=b.rating;break
+ case 'report':check(o&&o.client===user&&str(b.issue,180));o.issue=b.issue;o.resolved=false;break
+ case 'resolve':check(admin&&o?.issue);o.resolved=true;break
+ default:throw Error('Action inconnue.')
+ }
+}
+function view(s,user,admin){
+ const shop=s.shops.find(x=>x.owner===user)
+ const own=s.sales.filter(x=>x.client===user)
+ const pro=x=>x.sid===0?admin:x.sid===shop?.id
+ const clean=({code,client,attempts,...x})=>x
+ return {admin,fee:s.fee,shops:s.shops.filter(x=>admin||x===shop).map(({owner,...x})=>({...x,mine:owner===user})),
+ offers:s.offers.map(x=>{
+ const visible=x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
+ const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
+ return {...x,visible,left:available(s,x),stars:rated.length?(rated.reduce((t,o)=>t+o.rating,0)/rated.length).toFixed(1):null}
+ }).filter(x=>admin||x.visible||pro(x)||own.some(o=>o.aid===x.id)),
+ own:own.map(o=>({...clean(o),code:o.status==='waiting'?o.code:null})),
+ pro:s.sales.filter(pro).map(o=>{const {issue,...row}=clean(o);return row}),
+ all:admin?s.sales.map(clean):[]}
+}
+
 const cloud=false
 const extra=$('#extras')
 const areas=['Angré','Zone 4','Niangon','Centre','Avenue 16','Abobo Centre','220 Logements','Locodjro','Grand Carrefour','Gonzagueville']
 const points=[[5.391,-3.99],[5.29,-3.982],[5.333,-4.105],[5.324,-4.021],[5.298,-4.01],[5.421,-4.019],[5.36,-4.026],[5.343,-4.055],[5.29,-3.955],[5.235,-3.901]]
-const modes=['Au retrait','Wave','Orange Money']
+const modes=['Au retrait','Wave','Orange Money','MTN MoMo','Moov Money']
 function get(key,otherwise){try{return JSON.parse(localStorage.getItem('bp21'+key))??otherwise}catch{return otherwise}}
 function save(key,value){try{localStorage.setItem('bp21'+key,JSON.stringify(value))}catch{warn()}}
-let profile=cloud?null:get('user',null),ready=!cloud,offers=get('offers',[]),orders=get('orders',{}),position=null
-function syncOffers(){
- data.length=12
- for(const a of offers)data.push({...a,name:esc(a.name),shop:esc(a.shop),desc:esc(a.desc),area:esc(a.area)})
-}
-syncOffers()
+let profile=cloud?null:get('user',null),ready=!cloud,position=null
 function distance(a){
  if(!position)return ''
  const [y,x]=points[cities.indexOf(a.city)]
@@ -102,17 +171,115 @@ function shop(id){
  const a=data.find(x=>x.id===id)
  show(pic(a)+'<div class="body"><h2>'+a.shop+'</h2>'+cats[a.k]+' · '+a.city+'<p>'+ (a.area||areas[cities.indexOf(a.city)])+' · Retrait au comptoir</p><p>De '+a.h+' h à '+(a.h+1)+' h</p><p class="alert">Fiche de démonstration. Ne te déplace pas.</p>'+action('Retour au panier','detail('+id+')')+'</div>')
 }
-function stats(){
- const rescued=data.filter(a=>orders[a.id]?.picked)
- return '<div class="stats"><div><b>'+rescued.length+'</b>Paniers sauvés</div><div><b>'+money(rescued.reduce((s,a)=>s+a.old-a.p,0))+'</b>Économies</div></div><small>Estimation sur cet appareil, basée sur les retraits simulés.</small>'
+let state, busy=false, timer
+const names={waiting:'À retirer',picked:'Retiré',cancelled:'Annulé',pending:'En attente',ok:'Validé',paused:'Suspendu',refused:'Refusé'}
+const box=h=>'<div class="sheet">'+h+'</div>'
+const tag=t=>'<span class="tag">'+t+'</span>'
+const getOffer=id=>data.find(a=>a.id===id)
+const ownShop=()=>state.shops.find(m=>m.mine)
+const sum=(list,key)=>list.reduce((v,o)=>v+o[key],0)
+const number=(title,name,value,max=999999,min=1)=>'<label class="field">'+title+'<input type="number" inputmode="numeric" name="'+name+'" required min="'+min+'" max="'+max+'" value="'+value+'"></label>'
+function toast(t){
+ $('#msg').textContent=t;$('#msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#msg').hidden=true,4200)
 }
+async function request(body,notice='',next){
+ if(busy)return
+ busy=true
+ try{
+ let result
+ if(cloud){
+  const res=await fetch('/api/pilot',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,rev:state.rev})}:{cache:'no-store'})
+  result=await res.json()
+  if(!res.ok)throw Error(result.error||'Accès indisponible.')
+ }else{
+  const s=get('pilot',null)||initial()
+  let error
+  if(body){error=change(s,body,'demo',true);save('pilot',s)}
+  result={...view(s,'demo',true),error}
+ }
+ state=result
+ data.splice(0,data.length,...state.offers.map(a=>({...a,name:esc(a.name),shop:esc(a.shop),desc:esc(a.desc),area:esc(a.area||'')})))
+ if(dialog.open)dialog.close()
+ if(next!==undefined&&!result.error)go(next);else render()
+ if(result.error||notice)toast(result.error||notice)
+ }catch(e){
+ const message=e.message||'Connexion impossible. Actualise.'
+ if(!state){extra.innerHTML=box('Catalogue indisponible. Utilise Actualiser pour réessayer.')}
+ if(dialog.open){let p=dialog.querySelector('.alert');if(!p){p=document.createElement('p');p.className='alert';dialog.append(p)}p.textContent=message;p.scrollIntoView({block:'nearest'})}
+ else toast(message)
+ }finally{busy=false}
+}
+function switcher(){
+ $('#switch').innerHTML=['Client','Pro','Admin'].map((t,i)=>i===2&&!state.admin?'':'<button class="'+((page<4?0:page-3)===i?'on':'')+'" onclick="go('+[0,4,5][i]+')">'+t+'</button>').join('')
+ $('#bar span').textContent=cloud?'Pilote privé · Paiements simulés':'Démo locale · Rôles simulés'
+}
+function stats(){
+ const done=state.own.filter(x=>x.status==='picked')
+ return '<div class="stats"><div><b>'+done.length+'</b>Paniers sauvés</div><div><b>'+money(done.reduce((v,o)=>v+getOffer(o.aid).old-o.amount,0))+'</b>Économies</div></div><small>Sur les retraits de test uniquement.</small>'
+}
+function detail(i){
+ const a=getOffer(i),o=state.own.find(o=>o.aid===i&&o.status==='waiting')
+ show(pic(a)+'<div class="body"><h2>'+a.name+'</h2>'+a.desc+meta(a)+link('Voir le commerce','shop('+i+')')+'<p class="price">'+money(a.p)+' · '+a.left+' disponible(s)</p><small>Économie de '+money(a.old-a.p)+'</small>'+select('Mode simulé','mode',modes)+'<p class="alert">Test uniquement. Aucun paiement ni retrait réel.</p>'+(o?action('Voir mon code','dialog.close();go(2)'):a.left?action('Réserver un panier','reserve('+i+')'):'Complet')+'</div>')
+}
+function reserve(id){request({op:'reserve',id,method:+$('select[name=mode]').value},'Panier réservé pour le test.',2)}
+function cancel(id){request({op:'cancel',id},'Annulation enregistrée. Stock rétabli.')}
+function row(o,mode){
+ const a=getOffer(o.aid)
+ let h=tag(names[o.status]+' · N° '+o.id)+'<br><b>'+a.name+'</b>'+meta(a)+'<small>'+modes[o.method]+' · '+money(o.amount)+' · '+new Date(o.time).toLocaleDateString('fr-FR')+'</small>'
+ if(o.status==='waiting'){
+  if(mode==='client')h+='<div class="ticket">Code de retrait<b>'+o.code+'</b>À présenter au comptoir pendant le test.</div>'
+  if(mode==='pro')h+=action('Vérifier le code','verify('+o.id+')')
+  h+=link('Annuler la réservation','cancel('+o.id+')')
+ }
+ if(mode==='client'){
+  if(o.status==='picked')h+=o.rating?'<p>Note · '+o.rating+'/5</p>':link('Donner une note','rate('+o.id+')')
+  h+=o.issue?'<small>Réclamation '+(o.resolved?'traitée':'transmise')+'</small>':link('Signaler un souci','reportIssue('+o.id+')')
+ }
+ if(mode==='admin'&&o.issue)h+='<p class="alert">'+esc(o.issue)+'</p>'+(o.resolved?'Traitée':link('Marquer comme traitée','resolveIssue('+o.id+')'))
+ return box(h)
+}
+function modalForm(title,content,submit,fn){
+ show('<div class="body"><h2>'+title+'</h2><form id="entry">'+content+'<button class="action">'+submit+'</button></form></div>')
+ $('#entry').onsubmit=e=>{e.preventDefault();fn(Object.fromEntries(new FormData(e.target)))}
+}
+function verify(id){modalForm('Retrait n° '+id,field('Code à 8 caractères','code',8),'Confirmer le retrait',f=>request({op:'pickup',id,code:f.code.trim().toUpperCase()},'Retrait enregistré.'))}
+function rate(id){modalForm('Noter le panier',select('Note','rating',['1 / 5','2 / 5','3 / 5','4 / 5','5 / 5'],4),'Enregistrer',f=>request({op:'rate',id,rating:+f.rating+1},'Note enregistrée.'))}
+function reportIssue(id){modalForm('Réclamation',field('Décris le problème sans donnée personnelle','issue',180),'Envoyer à l’administration',f=>request({op:'report',id,issue:f.issue},'Signalement transmis.'))}
+function resolveIssue(id){request({op:'resolve',id},'Réclamation traitée.')}
+function applyShop(){modalForm('Mon commerce',field('Nom fictif','name',40)+select('Commune','city',cities)+field('Quartier ou repère fictif','area',50),'Demander la validation',f=>request({op:'apply',...f,city:+f.city},'Dossier transmis à l’administration.'))}
+function publish(id){
+ const a=getOffer(id)||{}
+ modalForm('Publier un panier',field('Nom','name',48,a.name?state.offers.find(x=>x.id===id).name:'')+field('Contenu possible','desc',120,a.desc?state.offers.find(x=>x.id===id).desc:'')+select('Catégorie','kind',cats.slice(1),(a.k||1)-1)+select('Visuel','img',['Viennoiseries','Poulet','Fruits','Légumes','Pains','Alloco'],a.img)+number('Quantité','qty',a.qty||5,99)+number('Valeur en FCFA','old',a.old||5000)+number('Prix réduit en FCFA','p',a.p||2000)+select('Retrait • heure d’Abidjan','hour',Array.from({length:15},(_,i)=>(i+8)+' h – '+(i+9)+' h'),(a.h||18)-8),'Publier dans le catalogue test',f=>request({op:'publish',name:f.name.trim(),desc:f.desc.trim(),k:+f.kind+1,img:+f.img,qty:+f.qty,old:+f.old,p:+f.p,h:+f.hour+8},'Offre publiée.'))
+}
+function pause(id){request({op:'pause',id},'Visibilité mise à jour.')}
+function merchant(){
+ const m=ownShop()
+ let h='<h2>BabiPanier Pro</h2>'
+ if(!m)h+='<p>Enregistre un commerce fictif, puis fais valider sa fiche dans Admin.</p>'+action('Inscrire un commerce','applyShop()')
+ else h+=tag(names[m.status])+'<br><b>'+esc(m.name)+'</b><small>'+esc(m.area)+' · '+cities[m.city]+'</small>'+(m.status==='ok'?action('Créer un panier','publish()'):'<p>Publication désactivée. Consulte l’espace Admin pour la validation.</p>')
+ const mine=data.filter(a=>a.sid===m?.id)
+ const paid=state.pro.filter(o=>o.sid===m?.id&&o.status==='picked')
+ if(m?.status==='ok')h+='<div class="stats"><div><b>'+money(sum(paid,'amount')-sum(paid,'fee'))+'</b>Net simulé</div><div><b>'+state.fee+' %</b>Commission test</div></div>'+mine.map(a=>'<hr><b>'+a.name+'</b><small>'+a.left+' / '+a.qty+' restants · '+money(a.p)+'</small>'+link(a.open?'Masquer':'Réactiver','pause('+a.id+')')+link('Republier une copie','publish('+a.id+')')).join('')
+ extra.innerHTML=box(h)+'<h3>Retraits et commandes</h3>'+(state.admin?'<small>Tu peux aussi valider les retraits des 12 commerces exemples.</small>':'')+(state.pro.map(o=>row(o,'pro')).join('')||box('Aucune réservation pour le moment.'))
+}
+function review(id,status){request({op:'review',id,status},'Statut du commerce mis à jour.')}
+function editFee(){modalForm('Commission de test',number('Taux pour les prochaines réservations (%)','fee',state.fee,30,0),'Enregistrer',f=>request({op:'fee',fee:+f.fee},'Nouveau taux enregistré.'))}
+function adminPage(){
+ if(!state.admin)return go(0)
+ const done=state.all.filter(o=>o.status==='picked'),gross=sum(done,'amount'),fee=sum(done,'fee')
+ const byCity=new Map()
+ for(const o of done){const c=getOffer(o.aid).city;byCity.set(c,(byCity.get(c)||0)+o.amount)}
+ const shops=state.shops.map(m=>'<hr>'+tag(names[m.status])+'<br><b>'+esc(m.name)+'</b><small>'+cities[m.city]+' · '+esc(m.area)+'</small>'+ (m.status==='ok'?link('Suspendre','review('+m.id+',&quot;paused&quot;)'):link('Valider','review('+m.id+',&quot;ok&quot;)'))+(m.status==='pending'?link('Refuser','review('+m.id+',&quot;refused&quot;)'):'')).join('')
+ extra.innerHTML=box('<h2>Administration</h2><small>Bilan de test · '+done.length+' retraits</small><div class="stats"><div><b>'+money(gross)+'</b>Ventes</div><div><b>'+money(fee)+'</b>Commissions</div></div>Net commerçants · '+money(gross-fee)+'<br>'+link('Commission simulée · '+state.fee+' %','editFee()')+[...byCity].map(([c,v])=>'<small>'+c+' · '+money(v)+'</small>').join(''))+box('<h3>Commerces partenaires</h3>'+(shops||'Inscris ton premier commerce dans Pro.'))+'<h3>Commandes et réclamations</h3>'+(state.all.map(o=>row(o,'admin')).join('')||box('Aucune commande.'))
+}
+
 function account(){
- extra.innerHTML='<div class="sheet"><h2>'+(profile?'Bonjour '+esc(profile.nickname)+' !':'Mon profil client')+'</h2><small>'+(cloud?'Profil privé associé à ta connexion ChatGPT.':'Profil de démonstration sur cet appareil.')+'</small>'+(!ready?'<p id="load">Chargement du profil…</p>':'<form id="client">'+field('Prénom ou pseudo','nickname',32,profile?.nickname||'')+select('Commune préférée','city',cities,profile?.city||0)+'<button class="action">'+(profile?'Enregistrer les modifications':'Créer mon profil')+'</button></form><small role="status" id="saved"></small>'+(profile?link('Explorer '+cities[profile.city],'myCity()')+' '+link('Supprimer le profil','askDelete()'):''))+'<hr>'+stats()+'<h3>Espace commerçant</h3><p>Ajoute un panier de démonstration visible sur cet appareil.</p>'+action('Gérer mes paniers','go(4)')+'</div>'
+ extra.innerHTML='<div class="sheet"><h2>'+(profile?'Bonjour '+esc(profile.nickname)+' !':'Mon profil client')+'</h2><small>'+(cloud?'Profil privé associé à ta connexion ChatGPT.':'Profil de démonstration sur cet appareil.')+'</small>'+(!ready?'<p id="load">Chargement du profil…</p>':'<form id="client">'+field('Prénom ou pseudo','nickname',32,profile?.nickname||'')+select('Commune préférée','city',cities,profile?.city||0)+'<button class="action">'+(profile?'Enregistrer les modifications':'Créer mon profil')+'</button></form><small role="status" id="saved"></small>'+(profile?link('Explorer '+cities[profile.city],'myCity()')+' '+link('Supprimer le profil','askDelete()'):''))+'<hr>'+stats()+'<h3>Espace commerçant</h3><p>Gère ton commerce et les retraits de test.</p>'+action('Gérer mes paniers','go(4)')+'</div>'
  if(cloudError){$('#client').innerHTML=link('Profil indisponible · Réessayer','location.reload()');return}
  if(ready)$('#client').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);changeProfile({nickname:f.get('nickname').trim(),city:+f.get('city')})}
 }
 function myCity(){go(0);$('#city').value=cities[profile.city];render()}
-function askDelete(){show('<div class="body"><h2>Supprimer ton profil ?</h2>Ton pseudo et ta commune seront effacés. Les essais locaux resteront sur cet appareil.'+action('Supprimer le profil','dialog.close();changeProfile(null)')+'</div>')}
+function askDelete(){show('<div class="body"><h2>Supprimer ton profil ?</h2>Ton pseudo et ta commune seront effacés. Tes commandes de test et ton commerce seront conservés.'+action('Supprimer le profil','dialog.close();changeProfile(null)')+'</div>')}
 async function clientAPI(value){
  const response=await fetch('/api/client',value===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value||{remove:true})})
  if(!response.ok)throw Error()
@@ -130,57 +297,25 @@ async function initProfile(){
  catch{ready=true;cloudError=true;if(page===3)account()}
 }
 let cloudError=false
-function merchant(){
- extra.innerHTML='<div class="sheet">'+link('‹ Mon compte','go(3)')+'<h2>Mes offres ('+offers.length+')</h2><p class="alert">Bac à sable privé. Utilise des informations fictives.</p>'+action('Créer une offre','editOffer()')+offers.map(a=>'<hr><b>'+esc(a.name)+'</b><small>'+esc(a.shop)+' · '+money(a.p)+' · '+a.city+'</small>'+(book.has(a.id)||orders[a.id]?.picked?'Offre associée à un essai':link('Modifier','editOffer('+a.id+')')+link('Retirer','removeOffer('+a.id+')'))).join('')+'</div>'
-}
-function removeOffer(id){
- if(book.has(id)||orders[id]?.picked)return
- offers=offers.filter(a=>a.id!==id);fav.delete(id)
- try{localStorage.setItem('babi21',JSON.stringify([...fav]))}catch{warn()}
- save('offers',offers);syncOffers();render()
-}
-function editOffer(id){
- const a=offers.find(x=>x.id===id)||{}
- const price=(title,key)=>'<label class="field">'+title+' (FCFA)<input name="'+key+'" required type="number" inputmode="numeric" min="1" max="999999" value="'+(a[key]||'')+'"></label>'
- show('<div class="body"><h2>Offre de test</h2><form id="offer">'+field('Commerce','shop',40,a.shop)+field('Nom du panier','name',48,a.name)+field('Contenu','desc',120,a.desc)+select('Commune','city',cities,Math.max(0,cities.indexOf(a.city)))+field('Quartier','area',36,a.area)+select('Catégorie','kind',cats.slice(1),(a.k||1)-1)+select('Illustration','img',['Viennoiseries','Poulet','Fruits','Légumes','Pains','Alloco'],a.img)+price('Valeur habituelle','old')+price('Prix réduit','p')+select('Retrait','hour',Array.from({length:15},(_,i)=>(i+8)+' h – '+(i+9)+' h'),(a.h||17)-8)+'<p id="err" role="alert"></p><button class="action">Publier sur cet appareil</button></form></div>')
- $('#offer').onsubmit=e=>{
-  e.preventDefault()
-  const f=new FormData(e.target),v=k=>f.get(k).trim()
-  if(+v('p')>=+v('old')){$('#err').textContent='Le prix réduit doit être inférieur à la valeur habituelle.';return}
-  const item={id:id??Date.now(),name:v('name'),shop:v('shop'),desc:v('desc'),area:v('area'),city:cities[+v('city')],k:+v('kind')+1,img:+v('img'),h:+v('hour')+8,p:+v('p'),old:+v('old')}
-  offers=[item,...offers.filter(x=>x.id!==item.id)];save('offers',offers);syncOffers();dialog.close();go(0);detail(item.id)
- }
-}
-
 function go(i){page=i;cat=0;$('#q').value=$('#city').value='';$('#sort').selectedIndex=position?3:0;render();scrollTo(0,0)}
 const pic=a=>'<span class="pic" style="background-image:var(--p'+a.img+')"><span class="discount">−'+Math.round(100-100*a.p/a.old)+' %</span></span>';
 const meta=a=>'<small>'+a.shop+' · '+a.city+(position?' · ≈ '+distance(a).toFixed(1)+' km':'')+'</small><small>Retrait de '+a.h+' h à '+(a.h+1)+' h</small>';
 function render(){
+ if(!state)return;switcher();$('nav').hidden=page>=4;
 $('nav').innerHTML=['Explorer','Favoris','Paniers','Compte'].map((s,i)=>'<button aria-current="'+((page===4?3:page)===i)+'" onclick="go('+i+')">'+[icon('M3 10L12 3L21 10V21H15V14H9V21H3Z'),heart,icon('M4 5H20L18 21H6ZM9 9V5A3 3 0 0 1 15 5V9'),icon('M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7M4 21A8 7 0 0 1 20 21Z')][i]+s+'</button>').join('');
 $('#browse').hidden=$('#city').hidden=page!==0;
-$('#sort').hidden=$('#heading').hidden=page>=3
+$('#sort').hidden=$('#heading').hidden=page>=2
  $('#sort').options[3].disabled=!position
  $('#near').textContent=position?'Désactiver ma position':'◎ Autour de moi'
- extra.innerHTML=page===2?stats():''
- if(page>=3){$('#list').innerHTML='';if(page===3)account();else merchant();return}
+ extra.innerHTML=''
+ if(page>=2){$('#list').innerHTML='';if(page===2)extra.innerHTML='<h2>Mes paniers</h2>'+stats()+(state.own.map(o=>row(o,'client')).join('')||box('Aucune réservation.'+action('Explorer','go(0)')));else if(page===3)account();else if(page===4)merchant();else adminPage();return}
  $('#cats').innerHTML=cats.map((s,i)=>'<button aria-pressed="'+(cat===i)+'" onclick="cat='+i+';render()">'+s+'</button>').join('');
-let items=data.filter(a=>page?(page===1?fav:book).has(a.id):(!cat||a.k===cat)&&(!$('#city').value||a.city===$('#city').value)&&norm([a.name,a.shop,a.city,a.desc,cats[a.k]].join(' ')).includes(norm($('#q').value.trim())));
+let items=data.filter(a=>a.visible).filter(a=>page?(page===1?fav:book).has(a.id):(!cat||a.k===cat)&&(!$('#city').value||a.city===$('#city').value)&&norm([a.name,a.shop,a.city,a.desc,cats[a.k]].join(' ')).includes(norm($('#q').value.trim())));
 let order=$('#sort').selectedIndex;if(order===3)items.sort((a,b)=>distance(a)-distance(b));else if(order)items.sort((a,b)=>order===1?a.p-b.p:a.h-b.h);
 $('#heading').textContent=['Paniers à sauver','Mes favoris','Mes simulations'][page]+' ('+items.length+')';
-$('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'+pic(a)+'<span class="info"><b>'+a.name+'</b>'+meta(a)+'<span class="row"><span class="price">'+money(a.p)+' <del>'+money(a.old)+'</del></span><span class="pill">'+(orders[a.id]?.picked?'Retiré':book.has(a.id)?'Voir l’essai':'Réserver')+'</span></span></span></button><button class="heart" aria-label="Favori '+a.name+'" aria-pressed="'+fav.has(a.id)+'" onclick="toggle(fav,'+a.id+')">'+heart+'</button></article>').join('')||'<div><p>'+['Aucun panier pour ces critères.','Touche le cœur d’un panier pour le retrouver ici.','Aucune réservation simulée.'][page]+'</p><button class="action" onclick="go(0)">Voir tous les paniers</button></div>';
+$('#list').innerHTML=items.map(a=>'<article><button onclick="detail('+a.id+')">'+pic(a)+'<span class="info"><b>'+a.name+'</b>'+meta(a)+'<small>'+a.left+' disponible(s)'+(a.stars?' · ★ '+a.stars+'/5':'')+'</small><span class="row"><span class="price">'+money(a.p)+' <del>'+money(a.old)+'</del></span><span class="pill">'+(state.own.some(o=>o.aid===a.id&&o.status==='waiting')?'Mon code':a.left?'Réserver':'Complet')+'</span></span></span></button><button class="heart" aria-label="Favori '+a.name+'" aria-pressed="'+fav.has(a.id)+'" onclick="toggle(fav,'+a.id+')">'+heart+'</button></article>').join('')||'<div><p>'+['Aucun panier pour ces critères.','Touche le cœur d’un panier pour le retrouver ici.','Aucune réservation simulée.'][page]+'</p><button class="action" onclick="go(0)">Voir tous les paniers</button></div>';
 }
-function detail(i,done=false){
- const a=data.find(x=>x.id===i), active=book.has(i), picked=orders[i]?.picked
- const info=active?'<p>Mode simulé · '+modes[orders[i]?.method||0]+'</p>':select('Mode de paiement simulé','mode',modes)
- show(pic(a)+'<div class="body"><h2>'+(done?'Simulation confirmée':a.name)+'</h2>'+(done?a.name:'Contenu possible · '+a.desc)+meta(a)+link('Voir le commerce','shop('+i+')')+'<p class="price">1 panier · '+money(a.p)+'</p><small>Économie potentielle de '+money(a.old-a.p)+'</small>'+info+'<p class="alert">Simulation uniquement. Aucun débit, aucun envoi au commerçant.</p>'+(done?action('Mes paniers','dialog.close();go(2)'):picked?'<b>Retrait simulé effectué</b>'+link('Réinitialiser cet essai','cancelOrder('+i+')'):active?action('Simuler le retrait','pickup('+i+')')+link('Annuler la simulation','cancelOrder('+i+')'):'<button class="action" id="confirm">Confirmer la simulation</button>')+'</div>')
- if(!active)$('#confirm').onclick=()=>{
-  orders[i]={method:+$('select[name=mode]').value,picked:false}
-  save('orders',orders);toggle(book,i);detail(i,true)
- }
-}
-function cancelOrder(i){delete orders[i];save('orders',orders);if(book.has(i))toggle(book,i);dialog.close()}
-function pickup(i){if(!book.has(i))return;orders[i]={...orders[i],picked:true};save('orders',orders);dialog.close();go(2)}
-
-$('#q').oninput=$('#city').onchange=$('#sort').onchange=render;render();if(cloud)initProfile()
+$('#q').oninput=$('#city').onchange=$('#sort').onchange=render
+request();if(cloud)initProfile()
 </script>
 </html>
