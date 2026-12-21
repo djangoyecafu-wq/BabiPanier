@@ -59,3 +59,14 @@ Tests depuis la racine avec Node 24
     node pilot/staging/test.mjs
     node pilot/build.mjs
     node mobile/build.mjs
+
+## Audit V7.1
+
+Exécuter `bash pilot/run-checks.sh` depuis la racine avec Node 24. Les tests isolent les identités, SQLite et les fichiers de test. Le scénario connecté reconstruit le Worker et contrôle les écrans sur un DOM simulé. Le paquet mobile réutilise les tests de l’interface web.
+
+- Client. Retour à l’offre après création du profil, reçu cohérent avec le mode de remise, protection des notes et réclamations déjà envoyées.
+- Pro. Un compte ne peut plus réserver sa propre offre partenaire. Le calcul du montant en attente utilise un indicateur de litige. Le message du client reste privé.
+- Équipe. Autorisations déléguées limitées à l’action visée. Motif requis pour renvoyer un dossier. Mise à jour concurrente et fin de session traitées côté interface.
+- Serveur. Limite de taille en lecture et gestion des demandes mal formées.
+
+Avant ouverture, vérifier Safari iOS et Android sur appareils, les trois identités réelles, les photos du terrain, la restauration des données, les limites de charge et la gestion des sessions du fournisseur. Les flux SMS et Wave restent isolés. Ces essais ne constituent pas une certification de sécurité.
