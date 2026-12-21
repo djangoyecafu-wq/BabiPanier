@@ -129,6 +129,125 @@ function view(s,user,admin){
  all:admin?s.sales.map(clean):[]}
 }
 
+const grants=['shops','offers','orders','support']
+function record(s,actor,action,target){
+ s.history=[{actor,action,target,time:Date.now()},...(s.history||[])].slice(0,200)
+}
+async function staffContext(s,req,uid,email,admin){
+ const member=!admin&&email&&(s.team||[]).find(m=>m.email===email.toLowerCase()&&(!m.uid||m.uid===uid))
+ const key=req.headers.get('x-team-session')
+ let hash=''
+ if(member&&/^[a-f0-9]{64}$/.test(key||'')){
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
+  hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
+ }
+ const session=member?.session
+ const own=!!hash&&session?.hash===hash&&session.uid===uid&&session.until>Date.now()
+ const active=own&&session.approved
+ return {member,hash,own,active,can:p=>!!active&&member.rights.includes(p)}
+}
+function staffChange(s,b,uid,admin,ctx,ownerEmail){
+ const {member,hash,can}=ctx
+ if(b.op==='access'){
+  check(member&&hash)
+  check(!member.session||member.session.until<=Date.now(),'Une session existe déjà. Demande au fondateur de la fermer.')
+  member.session={hash,uid,approved:false,request:crypto.randomUUID(),until:Date.now()+600000}
+  record(s,member.email,'access',member.id)
+  return
+ }
+ if(b.op==='logoutStaff'){
+  check(ctx.own)
+  delete member.session
+  record(s,member.email,'logoutStaff',member.id)
+  return
+ }
+ if(['member','revoke','approveStaff','endStaff'].includes(b.op)){
+  check(admin)
+  s.team??=[]
+  let m=s.team.find(x=>x.id===b.id)
+  if(b.op==='member'){
+   check(['field','ops'].includes(b.role)&&Array.isArray(b.rights)&&b.rights.length&&b.rights.every(p=>grants.includes(p)),'Choisis au moins un droit.')
+   if(b.id===undefined){
+    const address=typeof b.email==='string'?b.email.trim().toLowerCase():''
+    check(address.length<=150&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)&&address!==ownerEmail&&!s.team.some(x=>x.email===address),'Adresse invalide, déjà utilisée ou réservée au fondateur.')
+    check(s.team.length<2,'Deux collaborateurs maximum dans le pilote.')
+    m={id:s.next++,email:address}
+    s.team.push(m)
+   }
+   check(m)
+   m.role=b.role
+   m.rights=[...new Set(b.rights)]
+   delete m.session
+  }else{
+   check(m)
+   if(b.op==='revoke')s.team=s.team.filter(x=>x!==m)
+   else{
+    check(m.session&&b.request===m.session.request)
+    if(b.op==='endStaff')delete m.session
+    else{
+     check(!m.session.approved&&m.session.until>Date.now()&&b.code===m.session.hash.slice(0,6).toUpperCase(),'Code incorrect ou demande expirée.')
+     m.uid=m.session.uid
+     m.session.approved=true
+     m.session.until=Date.now()+8*3600000
+    }
+   }
+  }
+  record(s,'Fondateur',b.op,m.email+(b.op==='member'?' · '+m.role+' · '+m.rights.join(', '):''))
+  return
+ }
+ const scope=({review:'shops',hold:'offers',release:'offers',resolve:'support'})[b.op]
+ if(!admin&&can(scope)){
+  if(b.op==='review'){
+   const shop=s.shops.find(x=>x.id===b.id)
+   check(shop&&shop.owner!==uid&&shop.status==='pending'&&['ok','refused'].includes(b.status),'Seul le fondateur peut suspendre ou réactiver un commerce.')
+  }
+  if(b.op==='release'||b.op==='hold'){
+   const a=s.offers.find(x=>x.id===b.id)
+   check(a&&s.shops.some(m=>m.id===a.sid&&m.owner!==uid))
+   if(b.op==='release')check(a.heldBy===member.id,'Seul le fondateur peut lever ce blocage.')
+   else check(!a.blocked)
+  }
+  if(b.op==='resolve'){
+   const o=s.sales.find(x=>x.id===b.id)
+   check(o&&o.client!==uid&&!s.shops.some(m=>m.id===o.sid&&m.owner===uid)&&!o.resolved)
+  }
+  const clean={op:b.op,id:b.id,status:b.status,reason:b.reason}
+  change(s,clean,uid,true)
+ }else{
+  const result=change(s,b,uid,admin)
+  if(result)return result
+ }
+ if(b.op==='hold')s.offers.find(x=>x.id===b.id).heldBy=admin?0:member.id
+ if(b.op==='release')delete s.offers.find(x=>x.id===b.id).heldBy
+ if(admin||ctx.active)record(s,admin?'Fondateur':member.email,b.op,[b.id,b.status,b.fee].filter(x=>x!==undefined).join(' · '))
+}
+function staffView(s,uid,admin,ctx){
+ const v=view(s,uid,admin)
+ const {member,own,active,can}=ctx
+ if(admin){
+  v.team=(s.team||[]).map(({id,email,role,rights,session})=>({id,email,role,rights,...(session?.until>Date.now()?{until:session.until,request:session.request,approved:session.approved}:{})}))
+  v.history=s.history||[]
+ }
+ if(member){
+  const session=member.session
+  v.staff={role:member.role,active:!!active,rights:active?member.rights:[],until:own?session.until:0,code:own&&!active?session.hash.slice(0,6).toUpperCase():''}
+ }
+ if(!admin){
+  if(!v.shops.some(m=>m.status==='ok'))delete v.fee
+  for(const order of v.own){delete order.fee;delete order.settledAt}
+ }
+ for(const a of v.offers)delete a.heldBy
+ if(active){
+  if(can('shops'))v.dossiers=s.shops.filter(m=>m.owner!==uid&&m.status==='pending').map(({id,name,area,city})=>({id,name,area,city}))
+  if(can('offers'))v.quality=s.offers.filter(a=>a.sid&&!slotClosed(a)&&s.shops.some(m=>m.id===a.sid&&m.owner!==uid&&m.status==='ok')).map(({id,name,shop,allergy,storage,blocked,heldBy})=>({id,name,shop,allergy,storage,blocked,canRelease:heldBy===member.id}))
+  if(can('orders')||can('support'))v.queue=s.sales.filter(o=>can('orders')||(o.issue&&!o.resolved)).map(o=>{
+   const a=s.offers.find(a=>a.id===o.aid)
+   return {id:o.id,shop:a?.shop,name:a?.name,status:o.status,step:o.step,express:o.express,...(can('support')&&o.client!==uid&&!s.shops.some(m=>m.owner===uid&&m.id===o.sid)?{issue:o.issue,resolved:o.resolved}:{})}
+  })
+ }
+ return v
+}
+
 // Adaptateur réservé à l’hébergement privé Sites, derrière son authentification.
 export default {
  async fetch(req,env) {
@@ -164,6 +283,7 @@ export default {
    if(req.method!=='GET'&&(req.method!=='POST'||req.headers.get('origin')!==url.origin||req.headers.get('content-type')!=='application/json'))return new Response(null,{status:403,headers})
    const row=await env.DB.prepare('SELECT rev,payload FROM pilot WHERE id=1').first()
    const s=row?JSON.parse(row.payload):initial()
+   const context=()=>staffContext(s,req,owner,role==="self"?email:null,admin)
    let error
    if(req.method==='POST'){
     if(Number(req.headers.get('content-length'))>500000)return Response.json({error:'Envoi trop volumineux.'},{status:413,headers})
@@ -173,7 +293,7 @@ export default {
      const account=await env.DB.prepare('SELECT nickname FROM clients WHERE owner=?').bind(owner).first()
      if(!account)return Response.json({error:'Crée ton profil avant de continuer.'},{status:403,headers})
     }
-    try{error=change(s,body,owner,admin)}catch(e){return Response.json({error:e.message},{status:400,headers})}
+    try{error=staffChange(s,body,owner,admin,await context(),env.PILOT_OWNER)}catch(e){return Response.json({error:e.message},{status:400,headers})}
     let photoKey
     if(body.op==='publish'&&body.photo){
      try{
@@ -190,7 +310,7 @@ export default {
     if(!result.meta.changes)return Response.json({error:'Modification simultanée. Actualise puis réessaie.'},{status:409,headers})
    }
    const enrolled=admin?(await env.DB.prepare("SELECT COUNT(*) AS n FROM clients WHERE owner NOT LIKE 'trial:%'").first()).n:undefined
-   return Response.json({...view(s,owner,admin),enrolled,founder,rev:(row?.rev||0)+(req.method==='POST'?1:0),error},{headers})
+   return Response.json({...staffView(s,owner,admin,await context()),enrolled,founder,rev:(row?.rev||0)+(req.method==='POST'?1:0),error},{headers})
   }
   if(url.pathname!=='/api/client')return new Response(null,{status:404})
   if(!owner)return new Response(null,{status:401,headers})

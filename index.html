@@ -304,7 +304,9 @@ function visual(a){
  return 'var(--p'+a.img+')'
 }
 function refresh(){
- if(!state||document.hidden||busy||dialog.open||page===3||document.activeElement?.matches?.('input,select,textarea'))return
+ if(!state||document.hidden||busy)return
+ if(state.staff&&page===5)return request(null,'',undefined,true)
+ if(dialog.open||page===3||document.activeElement?.matches?.('input,select,textarea'))return
  request(null,'',undefined,true)
 }
 
@@ -364,10 +366,10 @@ async function request(body,notice='',next,quiet=false){
  try{
  let result
  if(cloud){
-  const res=await fetch(endpoint('pilot'),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,rev:state.rev})}:{cache:'no-store'})
+  const res=await fetch(endpoint('pilot'),body?{method:'POST',headers:{...sessionHeaders(),'Content-Type':'application/json'},body:JSON.stringify({...body,rev:state.rev})}:{headers:sessionHeaders(),cache:'no-store'})
   result=await res.json()
   if(res.status===409){
-    const fresh=await fetch(endpoint('pilot'),{cache:'no-store'})
+    const fresh=await fetch(endpoint('pilot'),{headers:sessionHeaders(),cache:'no-store'})
     if(!fresh.ok)throw Error('Actualise le catalogue.')
     result=await fresh.json()
     result.error='Stock actualisé. Vérifie les informations puis réessaie.'
@@ -384,7 +386,7 @@ async function request(body,notice='',next,quiet=false){
   }
   result={...view(s,personKey,person==='self'),founder:true,rev:s.rev||0,error}
  }
- if(quiet&&((state.rev===result.rev&&state.offers.every(a=>a.expired===slotClosed(a)))||dialog.open||page===3||document.activeElement?.matches?.('input,select,textarea')))return
+ if(quiet&&JSON.stringify(state.staff)===JSON.stringify(result.staff)&&((state.rev===result.rev&&state.offers.every(a=>a.expired===slotClosed(a)))||dialog.open||page===3||document.activeElement?.matches?.('input,select,textarea')))return
  state=result
  fav.clear()
  for(const id of result.favorites)fav.add(id)
@@ -405,7 +407,7 @@ function switcher(){
  $('#persona').hidden=!state.founder
  $('#persona').textContent=({self:'Fondateur',buyer:'Awa · Cliente',seller:'Koffi · Pro'})[person]+' ▾'
  updateCount()
- $('#switch').innerHTML=['Client','Pro','Admin'].map((t,i)=>i===2&&!state.admin?'':'<button class="'+((page<4?0:page-3)===i?'on':'')+'" onclick="go('+[0,4,5][i]+')">'+t+'</button>').join('')
+ $('#switch').innerHTML=['Client','Pro',state.staff?'Équipe':'Admin'].map((t,i)=>i===2&&!state.admin&&!state.staff?'':'<button class="'+((page<4?0:Math.min(2,page-3))===i?'on':'')+'" onclick="go('+[0,4,5][i]+')">'+t+'</button>').join('')
  $('#bar span').textContent=cloud?'Pilote privé · Paiements simulés':'Démo locale · Rôles simulés'
 }
 function stats(){
@@ -596,13 +598,74 @@ function merchant(){
 }
 function review(id,status){request({op:'review',id,status},'Statut du commerce mis à jour.')}
 function editFee(){modalForm('Commission de test',number('Taux pour les prochaines réservations (%)','fee',state.fee,30,0),'Enregistrer',f=>request({op:'fee',fee:+f.fee},'Nouveau taux enregistré.'))}
+const teamLabels={shops:'Vérifier les commerces',offers:'Contrôler les offres',orders:'Suivre les commandes',support:'Traiter les réclamations'}
+const titles={field:'Terrain',ops:'Opérations'}
+const presets={field:['shops','offers','orders'],ops:['orders','support','offers']}
+const auditLabels={member:'Droits enregistrés',revoke:'Accès retiré',access:'Session demandée',approveStaff:'Connexion autorisée',endStaff:'Session fermée',logoutStaff:'Déconnexion',review:'Dossier examiné',hold:'Offre suspendue',release:'Offre réactivée',resolve:'Réclamation traitée',fee:'Commission modifiée',settle:'Reversement simulé',advance:'Livraison',pickup:'Retrait',cancel:'Annulation',pause:'Visibilité modifiée',reserve:'Réservation',publish:'Publication',stock:'Stock',apply:'Candidature',revise:'Dossier modifié',report:'Réclamation',favorite:'Favori',rate:'Avis',relist:'Remise en vente'}
+let teamKey=''
+function sessionHeaders(){
+ if(!teamKey)try{
+  teamKey=sessionStorage.getItem('bp51-key')
+  if(!teamKey){
+   teamKey=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','')
+   sessionStorage.setItem('bp51-key',teamKey)
+  }
+ }catch{teamKey=''}
+ return teamKey?{'X-Team-Session':teamKey}:{}
+}
+const abiTime=t=>new Date(t).toLocaleString('fr-FR',{timeZone:'Africa/Abidjan',dateStyle:'short',timeStyle:'short'})
+function teamPanel(){
+ if(!cloud)return box('<h3>Équipe · V5.1</h3><small>La gestion des accès est réservée au pilote privé. Aucun compte réel sur cette démo.</small>')
+ const pending=state.team.filter(m=>m.request&&!m.approved).length
+ return box('<h3>Mon équipe</h3>'+tag('Fondateur · Paris')+'<p>'+state.team.length+' / 2 collaborateurs · Abidjan</p>'+(pending?'<p class="alert">'+pending+' demande(s) à vérifier</p>':'')+action('Gérer mon équipe','go(6)')+link('Journal des actions','showLog()'))
+}
+function teamHome(){
+ if(!state.admin||!cloud)return go(0)
+ extra.innerHTML=link('‹ Administration','go(5)')+box('<h2>Mon équipe</h2>'+tag('Fondateur · Accès complet')+'<p>Tu gardes la main sur les finances, les accès et les suspensions de commerces.</p><small>Utilise l’adresse du compte personnel de chaque collaborateur. L’accès au site privé doit être accordé séparément. Aucun e-mail envoyé.</small>')+
+ state.team.map(m=>box(tag(titles[m.role])+'<h3 style="overflow-wrap:anywhere">'+esc(m.email)+'</h3><small>'+m.rights.map(p=>teamLabels[p]).join(' · ')+'</small><p>'+(m.request?(m.approved?'Session active':'Validation demandée')+' jusqu’au '+abiTime(m.until)+' à Abidjan':'Aucune session active')+'</p>'+
+ (m.request?(!m.approved?action('Vérifier le code','checkSession('+m.id+')'):'')+link(m.approved?'Fermer la session':'Refuser la demande','endSession('+m.id+')'):'')+link('Modifier les droits','editMember('+m.id+')')+link('Retirer les accès','removeMember('+m.id+')'))).join('')+
+ (state.team.length<2?box('<h3>Ajouter un collaborateur</h3>'+action('Responsable terrain','editMember(0,0)')+link('Responsable opérations','editMember(0,1)')):'')+box(link('Journal des actions','showLog()')+link('Actualiser','request()')+'<small>Pour chaque connexion, vérifie le code avec la personne par téléphone. Une session dure 8 h maximum.</small>')
+}
+function editMember(id,i){
+ const m=state.team.find(x=>x.id===id),role=m?.role||['field','ops'][i],rights=m?.rights||presets[role]
+ modalForm(m?'Modifier les droits':'Nouveau collaborateur',(m?'<p>'+esc(m.email)+'</p>':'<label class="field">E-mail du compte<input name="email" type="email" maxlength="150" required autocapitalize="off"></label>')+'<label class="field">Mission<select name="role">'+Object.keys(titles).map(k=>'<option value="'+k+'" '+(role===k?'selected':'')+'>'+titles[k]+'</option>').join('')+'</select></label><p>Droits accordés</p>'+Object.keys(teamLabels).map(k=>'<label style="display:flex;align-items:center;gap:12px;min-height:48px"><input type="checkbox" name="'+k+'" style="width:22px;height:22px;accent-color:#07553e" '+(rights.includes(k)?'checked':'')+'>'+teamLabels[k]+'</label>').join('')+'<small>Les cases déterminent les droits. Toute modification ferme la session en cours.</small>','Enregistrer les droits',f=>request({op:'member',id:m?.id,email:f.email,role:f.role,rights:Object.keys(teamLabels).filter(k=>f[k])},'Droits enregistrés.'))
+}
+function checkSession(id){
+ const m=state.team.find(x=>x.id===id)
+ modalForm('Autoriser pour 8 h','<p>Appelle '+esc(m.email)+' sur son numéro habituel. Demande le code affiché dans BabiPanier. Refuse toute demande inattendue.</p>'+field('Code à 6 caractères','code',6),'Autoriser cette session',f=>request({op:'approveStaff',id,request:m.request,code:f.code.trim().toUpperCase()},'Session autorisée.'))
+}
+function endSession(id){
+ const m=state.team.find(x=>x.id===id)
+ request({op:'endStaff',id,request:m.request},'Session fermée.')
+}
+function removeMember(id){
+ const m=state.team.find(x=>x.id===id)
+ show('<div class="body"><h2>Retirer les droits ?</h2><p>'+esc(m.email)+' perdra ses droits d’équipe et sa session sera fermée. Son accès au site privé se gère séparément.</p>'+action('Confirmer le retrait','request({op:&quot;revoke&quot;,id:'+id+'})')+link('Annuler','dialog.close()')+'</div>')
+}
+function showLog(){
+ show('<div class="body" style="overflow-wrap:anywhere"><h2>Journal des actions</h2><small>Heure d’Abidjan · 200 dernières actions enregistrées</small>'+(state.history.map(e=>'<hr><b>'+esc(auditLabels[e.action]||e.action)+'</b><small>'+abiTime(e.time)+' · '+esc(e.actor)+'</small>'+esc(String(e.target).split(' · ').map(k=>teamLabels[k]||titles[k]||names[k]||k).join(' · '))).join('')||'<p>Aucune action enregistrée.</p>')+'</div>')
+}
+function staffHome(){
+ const m=state.staff
+ if(!m.active){
+  extra.innerHTML=box('<h2>Équipe · '+titles[m.role]+'</h2>'+(m.code?'<p>Communique ce code au fondateur par téléphone.</p><h2>'+m.code+'</h2><small>Expire le '+abiTime(m.until)+' à Abidjan.</small>'+link('Actualiser','request()')+link('Annuler la demande','request({op:&quot;logoutStaff&quot;})'):action('Demander une session','request({op:&quot;access&quot;})')))
+  return
+ }
+ const list=(title,rows,fn)=>rows?'<h3>'+title+'</h3>'+(rows.map(x=>box(fn(x))).join('')||box('Rien en attente.')):''
+ extra.innerHTML=box('<h2>Équipe · '+titles[m.role]+'</h2><small>Session jusqu’au '+abiTime(m.until)+' à Abidjan</small>'+link('Fermer ma session','request({op:&quot;logoutStaff&quot;})'))+
+ list('Commerces à vérifier',state.dossiers,x=>'<b>'+esc(x.name)+'</b><small>'+cities[x.city]+' · '+esc(x.area)+'</small>'+link('Valider','review('+x.id+',&quot;ok&quot;)')+link('Demander une correction','admission('+x.id+')'))+
+ list('Qualité des offres',state.quality,x=>'<b>'+esc(x.name)+'</b><small>'+esc(x.shop)+' · '+esc(x.allergy)+' · '+esc(x.storage)+'</small>'+(x.blocked?esc(x.blocked)+(x.canRelease?link('Réactiver','release('+x.id+')'):''):link('Suspendre','moderate('+x.id+')'))) +
+ list('Suivi et assistance',state.queue,x=>tag(orderStatus(x))+'<p>BP-'+x.id+' · '+esc(x.shop)+'</p><small>'+esc(x.name)+'</small>'+(x.issue?'<p>'+esc(x.issue)+'</p>'+(x.resolved?'Traitée':link('Marquer comme traitée','resolveIssue('+x.id+')')):''))
+}
 function adminPage(){
+ if(state.staff)return staffHome()
+ if(page===6)return teamHome()
  if(!state.admin)return go(0)
  const done=state.all.filter(o=>o.status==='picked'),gross=sum(done,'amount'),fee=sum(done,'fee')
  const byCity=new Map()
  for(const o of done){const c=getOffer(o.aid).city;byCity.set(c,(byCity.get(c)||0)+o.amount)}
  const shops=state.shops.map(m=>'<hr>'+tag(names[m.status])+'<br><b>'+esc(m.name)+'</b><small>'+cities[m.city]+' · '+esc(m.area)+'</small>'+ (m.status==='ok'?link('Suspendre','review('+m.id+',&quot;paused&quot;)'):link('Valider','review('+m.id+',&quot;ok&quot;)'))+(m.status==='pending'?link('Demander une correction','admission('+m.id+')'):'')).join('')
- extra.innerHTML=box('<h2>Administration</h2><small>Bilan de test · '+done.length+' commandes terminées</small><div class="stats"><div><b>'+money(gross)+'</b>Ventes</div><div><b>'+money(fee)+'</b>Commissions</div></div>Net commerçants · '+money(gross-fee)+'<small>Livraison simulée hors ventes · '+money(done.reduce((v,o)=>v+(o.charge||0),0))+'</small>'+link('Commission simulée · '+state.fee+' %','editFee()')+[...byCity].map(([c,v])=>'<small>'+c+' · '+money(v)+'</small>').join(''))+finances(done)+launchPanel()+box('<h3>Pilotage</h3>'+state.shops.filter(m=>m.status==='pending').length+' dossier(s) à vérifier · '+state.all.filter(o=>o.issue&&!o.resolved).length+' réclamation(s) ouverte(s)<br>'+action('Simuler ma rentabilité','simulate()'))+box('<h3>Commerces partenaires</h3>'+(shops||'Inscris ton premier commerce dans Pro.'))+box('<details><summary>Contrôler les offres partenaires</summary>'+ (data.filter(a=>a.sid&&!a.expired).map(a=>'<hr><b>'+a.name+'</b>'+meta(a)+'<small>'+esc(a.allergy||'Allergènes non renseignés')+' · '+esc(a.storage||'Conservation non renseignée')+'</small>'+(a.blocked?link('Lever la suspension','release('+a.id+')'):link('Suspendre','moderate('+a.id+')'))).join('')||'Aucune offre partenaire.')+'</details>')+'<h3>Commandes et réclamations</h3>'+(state.all.map(o=>row(o,'admin')).join('')||box('Aucune commande.'))
+ extra.innerHTML=teamPanel()+box('<h2>Administration</h2><small>Bilan de test · '+done.length+' commandes terminées</small><div class="stats"><div><b>'+money(gross)+'</b>Ventes</div><div><b>'+money(fee)+'</b>Commissions</div></div>Net commerçants · '+money(gross-fee)+'<small>Livraison simulée hors ventes · '+money(done.reduce((v,o)=>v+(o.charge||0),0))+'</small>'+link('Commission simulée · '+state.fee+' %','editFee()')+[...byCity].map(([c,v])=>'<small>'+c+' · '+money(v)+'</small>').join(''))+finances(done)+launchPanel()+box('<h3>Pilotage</h3>'+state.shops.filter(m=>m.status==='pending').length+' dossier(s) à vérifier · '+state.all.filter(o=>o.issue&&!o.resolved).length+' réclamation(s) ouverte(s)<br>'+action('Simuler ma rentabilité','simulate()'))+box('<h3>Commerces partenaires</h3>'+(shops||'Inscris ton premier commerce dans Pro.'))+box('<details><summary>Contrôler les offres partenaires</summary>'+ (data.filter(a=>a.sid&&!a.expired).map(a=>'<hr><b>'+a.name+'</b>'+meta(a)+'<small>'+esc(a.allergy||'Allergènes non renseignés')+' · '+esc(a.storage||'Conservation non renseignée')+'</small>'+(a.blocked?link('Lever la suspension','release('+a.id+')'):link('Suspendre','moderate('+a.id+')'))).join('')||'Aucune offre partenaire.')+'</details>')+'<h3>Commandes et réclamations</h3>'+(state.all.map(o=>row(o,'admin')).join('')||box('Aucune commande.'))
 }
 
 function paymentLabel(o){
@@ -649,7 +712,7 @@ function exportSales(){
  const a=document.createElement('a');a.href=url;a.download='BabiPanier-test-'+dayAt()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000)
 }
 function rules(){
- show('<div class="body">'+tag('V5 · Document de travail')+'<h2>Règles du pilote</h2><p>BabiPanier teste la réservation de paniers anti-gaspi à Abidjan. Les prix et les paiements sont fictifs. Aucun déplacement ni envoi de produit.</p><h3>Réservations</h3><p>Une réservation réduit le stock de test. Tu peux annuler avant le retrait ou le départ de la livraison. Signale un souci depuis Mes paniers. Les points et les reçus n’ont aucune valeur marchande.</p><h3>Commerçants</h3><p>La validation concerne la fiche de test. Elle ne certifie pas la qualité des produits. Utilise des informations fictives et des photos de produits que tu es autorisé à partager.</p><h3>Données</h3><p>'+(cloud?'Le pilote privé associe ton identifiant de connexion à ton pseudo, ta commune, tes favoris et tes commandes. Les photos sont stockées séparément. Le fondateur voit les dossiers, les commandes et les réclamations.':'La démo publique conserve les données de test dans ce navigateur uniquement. Les rôles y sont simulés.')+'</p><p>La position utilisée pour le tri reste sur ton appareil. Ouvrir une carte externe ou WhatsApp quitte le pilote. Aucun numéro de téléphone, mot de passe ou code de paiement n’est demandé.</p><p>Tu peux supprimer ton profil depuis Compte. Les commandes et dossiers de test restent enregistrés. La durée de conservation et les conditions commerciales doivent être définies avant ouverture publique.</p>'+action('Compris','dialog.close()')+'</div>')
+ show('<div class="body">'+tag('V5.1 · Document de travail')+'<h2>Règles du pilote</h2><p>BabiPanier teste la réservation de paniers anti-gaspi à Abidjan. Les prix et les paiements sont fictifs. Aucun déplacement ni envoi de produit.</p><h3>Réservations</h3><p>Une réservation réduit le stock de test. Tu peux annuler avant le retrait ou le départ de la livraison. Signale un souci depuis Mes paniers. Les points et les reçus n’ont aucune valeur marchande.</p><h3>Commerçants</h3><p>La validation concerne la fiche de test. Elle ne certifie pas la qualité des produits. Utilise des informations fictives et des photos de produits que tu es autorisé à partager.</p><h3>Données</h3><p>'+(cloud?'Le pilote privé associe ton identifiant de connexion à ton pseudo, ta commune, tes favoris et tes commandes. Les photos sont stockées séparément. Le fondateur voit les dossiers, les commandes et les réclamations.':'La démo publique conserve les données de test dans ce navigateur uniquement. Les rôles y sont simulés.')+'</p><p>La position utilisée pour le tri reste sur ton appareil. Ouvrir une carte externe ou WhatsApp quitte le pilote. Aucun numéro de téléphone, mot de passe ou code de paiement n’est demandé.</p><p>Tu peux supprimer ton profil depuis Compte. Les commandes et dossiers de test restent enregistrés. La durée de conservation et les conditions commerciales doivent être définies avant ouverture publique.</p>'+action('Compris','dialog.close()')+'</div>')
 }
 function installHelp(){
  show('<div class="body"><h2>Installer BabiPanier</h2><p><b>Sur iPhone</b></p><p>Ouvre ce lien dans Safari. Dans Partager, choisis « Sur l’écran d’accueil », puis « Ajouter ». Active l’ouverture comme app web si Safari le propose.</p><p><b>Sur Android</b></p><p>Dans le menu du navigateur, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil » si disponible.</p><small>Une connexion reste nécessaire pour consulter le stock du pilote privé.</small>'+action('Compris','dialog.close()')+'</div>')
@@ -665,7 +728,7 @@ function begin(dest){
 }
 function requiresProfile(){return cloud&&person==='self'&&!state.founder&&!profile}
 function launchPanel(){
- return box('<h3>Préparation du lancement</h3><small>Pilote V5 · '+(cloud?'Accès privé':'Simulation locale')+'</small><p>Profils enregistrés dans le pilote · '+(state.enrolled??'—')+'</p><p>Commerces validés · '+state.shops.filter(s=>s.status==='ok').length+'</p><p>Offres partenaires disponibles · '+data.filter(a=>a.sid&&a.visible&&a.left).length+'</p><p>Commandes terminées · '+state.all.filter(o=>o.status==='picked').length+'</p><p class="alert">SMS, encaissements et reversements réels désactivés. Aucune inscription publique.</p>'+link('Exporter le suivi CSV','exportSales()')+link('Règles du pilote','rules()'))
+ return box('<h3>Préparation du lancement</h3><small>Pilote V5.1 · '+(cloud?'Accès privé':'Simulation locale')+'</small><p>Profils enregistrés dans le pilote · '+(state.enrolled??'—')+'</p><p>Commerces validés · '+state.shops.filter(s=>s.status==='ok').length+'</p><p>Offres partenaires disponibles · '+data.filter(a=>a.sid&&a.visible&&a.left).length+'</p><p>Commandes terminées · '+state.all.filter(o=>o.status==='picked').length+'</p><p class="alert">SMS, encaissements et reversements réels désactivés. Aucune inscription publique.</p>'+link('Exporter le suivi CSV','exportSales()')+link('Règles du pilote','rules()'))
 }
 
 function account(){
