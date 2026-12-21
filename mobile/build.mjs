@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 const file=p=>new URL(p,import.meta.url)
 const html=readFileSync(file('../index.html'),'utf8')
  .replace("if('serviceWorker' in navigator","if(false&&'serviceWorker' in navigator")
- .replace('V7 · ESSAI','V7 · DÉMO LOCALE')
+ .replace('V7.1 · ESSAI','V7.1 · DÉMO LOCALE')
  .replace('function installHelp(){','function installHelp(){toast("Application de test installée. Les données restent sur ce téléphone.")}\nfunction webInstallHelp(){')
  .replace('function locate(){','function locate(){toast("Choisis ta commune pour cette démo mobile.")}\nfunction webLocate(){')
  .replace('function share(id){','function share(id){toast("Partage désactivé sur le pilote local.")}\nfunction webShare(id){')

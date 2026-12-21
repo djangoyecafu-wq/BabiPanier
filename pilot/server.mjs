@@ -56,7 +56,7 @@ function clubAction(s,b,user){
  }
 }
 
-function change(s,b,user,admin){
+function change(s,b,user,admin,permission=null){
  const shop=s.shops.find(x=>x.owner===user)
  const a=s.offers.find(x=>x.id===b.id)
  const o=s.sales.find(x=>x.id===b.id)
@@ -91,15 +91,16 @@ function change(s,b,user,admin){
   check(shop?.status==='refused'&&str(b.name,40)&&str(b.area,50)&&num(b.city,0,9))
   Object.assign(shop,{name:b.name.trim(),area:b.area.trim(),city:b.city,status:'pending',reason:''});break}
  case 'hold':{
-  check(admin&&a&&a.sid&&str(b.reason,150))
+  check((admin||permission==='offers')&&a&&a.sid&&str(b.reason,150))
   a.blocked=b.reason.trim();break}
- case 'release':check(admin&&a&&a.blocked);delete a.blocked;break
+ case 'release':check((admin||permission==='offers')&&a&&a.blocked);delete a.blocked;break
  case 'apply':
   check(!shop&&str(b.name,40)&&str(b.area,50)&&num(b.city,0,9),'Vérifie les informations du commerce.')
   s.shops.push({id:s.next++,owner:user,status:'pending',name:b.name.trim(),area:b.area.trim(),city:b.city});break
  case 'review':{
   const m=s.shops.find(x=>x.id===b.id)
-  check(admin&&m&&['ok','paused','refused'].includes(b.status))
+  check((admin||permission==='shops')&&m&&['ok','paused','refused'].includes(b.status))
+  check(b.status!=='refused'||str(b.reason,150),'Précise les corrections demandées.')
   m.reason=b.status==='refused'&&str(b.reason,150)?b.reason.trim():''
   m.status=b.status;break}
  case 'publish':
@@ -113,6 +114,7 @@ function change(s,b,user,admin){
  case 'fee':check(admin&&num(b.fee,0,30),'Choisis un taux entre 0 et 30 %.');s.fee=b.fee;break
  case 'reserve':{
   check(a?.sid||!s.hideExamples,'Les exemples sont désactivés.')
+  check(!a?.sid||a.sid!==shop?.id,'Utilise un profil client distinct pour tester ton propre commerce.')
   const count=b.count??1,express=b.express===true
   check(a&&!a.blocked&&!slotClosed(a)&&a.open&&active(a)&&num(count,1,5)&&available(s,a)>=count,'Quantité indisponible. Actualise le catalogue.')
   check(num(b.method,0,4)&&!s.sales.some(x=>x.client===user&&x.aid===a.id&&x.status==='waiting'),'Déjà réservé.')
@@ -140,9 +142,9 @@ function change(s,b,user,admin){
  case 'settle':
   check(admin&&o?.sid&&o.method>0&&o.status==='picked'&&!o.settledAt&&(!o.issue||o.resolved),'Reversement impossible ou déjà enregistré.')
   o.settledAt=Date.now();break
- case 'rate':check(o&&o.client===user&&o.status==='picked'&&num(b.rating,1,5));o.rating=b.rating;break
- case 'report':check(o&&o.client===user&&str(b.issue,180));o.issue=b.issue;o.resolved=false;break
- case 'resolve':check(admin&&o?.issue);o.resolved=true;break
+ case 'rate':check(o&&o.client===user&&o.status==='picked'&&!o.rating&&num(b.rating,1,5));o.rating=b.rating;break
+ case 'report':check(o&&o.client===user&&!o.issue&&str(b.issue,180));o.issue=b.issue;o.resolved=false;break
+ case 'resolve':check((admin||permission==='support')&&o?.issue&&!o.resolved);o.resolved=true;break
  default:throw Error('Action inconnue.')
  }
 }
@@ -155,10 +157,10 @@ function view(s,user,admin){
  offers:s.offers.map(x=>{
  const visible=(!s.hideExamples||!!x.sid)&&!x.blocked&&!slotClosed(x)&&x.open&&(!x.sid||s.shops.some(m=>m.id===x.sid&&m.status==='ok'))
  const rated=s.sales.filter(o=>o.aid===x.id&&o.rating)
- return {...x,blocked:(admin||pro(x))?x.blocked:!!x.blocked,expired:slotClosed(x),visible,left:available(s,x),stars:rated.length?(rated.reduce((t,o)=>t+o.rating,0)/rated.length).toFixed(1):null}
+ return {...x,unavailable:!!x.sid&&!s.shops.some(m=>m.id===x.sid&&m.status==='ok'),blocked:(admin||pro(x))?x.blocked:!!x.blocked,expired:slotClosed(x),visible,left:available(s,x),stars:rated.length?(rated.reduce((t,o)=>t+o.rating,0)/rated.length).toFixed(1):null}
  }).filter(x=>admin||x.visible||pro(x)||own.some(o=>o.aid===x.id)),
  own:own.map(o=>({...clean(o),spot:o.spot,code:o.status==='waiting'&&(!o.express||o.step===2)?o.code:null})),
- pro:s.sales.filter(pro).map(o=>{const {issue,...row}=clean(o);return row}),
+ pro:s.sales.filter(pro).map(o=>{const {issue,...row}=clean(o);return {...row,disputed:!!issue&&!o.resolved}}),
  all:admin?s.sales.map(clean):[]}
 }
 
@@ -228,8 +230,9 @@ function staffChange(s,b,uid,admin,ctx,ownerEmail){
   record(s,'Fondateur',b.op,m.email+(b.op==='member'?' · '+m.role+' · '+m.rights.join(', '):''))
   return
  }
+ check(typeof b.op==='string')
  const scope=({review:'shops',hold:'offers',release:'offers',resolve:'support'})[b.op]
- if(!admin&&can(scope)){
+ if(!admin&&scope&&can(scope)){
   if(b.op==='review'){
    const shop=s.shops.find(x=>x.id===b.id)
    check(shop&&shop.owner!==uid&&shop.status==='pending'&&['ok','refused'].includes(b.status),'Seul le fondateur peut suspendre ou réactiver un commerce.')
@@ -245,14 +248,17 @@ function staffChange(s,b,uid,admin,ctx,ownerEmail){
    check(o&&o.client!==uid&&!s.shops.some(m=>m.id===o.sid&&m.owner===uid)&&!o.resolved)
   }
   const clean={op:b.op,id:b.id,status:b.status,reason:b.reason}
-  change(s,clean,uid,true)
+  change(s,clean,uid,false,scope)
  }else{
   const result=change(s,b,uid,admin)
   if(result)return result
  }
  if(b.op==='hold')s.offers.find(x=>x.id===b.id).heldBy=admin?0:member.id
  if(b.op==='release')delete s.offers.find(x=>x.id===b.id).heldBy
- if(admin||ctx.active)record(s,admin?'Fondateur':member.email,b.op,[b.id,b.status,b.fee].filter(x=>x!==undefined).join(' · '))
+ if(admin||ctx.active){
+  const target=[Number.isInteger(b.id)?b.id:null,b.op==='review'?b.status:null,b.op==='fee'?b.fee:null,b.op==='examples'?(b.hide?'Masqués':'Visibles'):null].filter(x=>x!=null)
+  record(s,admin?'Fondateur':member.email,b.op,target.join(' · '))
+ }
 }
 function staffView(s,uid,admin,ctx){
  const v=view(s,uid,admin)
@@ -266,7 +272,7 @@ function staffView(s,uid,admin,ctx){
   v.staff={role:member.role,active:!!active,rights:active?member.rights:[],until:own?session.until:0,code:own&&!active?session.hash.slice(0,6).toUpperCase():''}
  }
  if(!admin){
-  if(!v.shops.some(m=>m.status==='ok'))delete v.fee
+  if(!v.shops.some(m=>m.mine&&m.status==='ok'))delete v.fee
   for(const order of v.own){delete order.fee;delete order.settledAt}
  }
  for(const a of v.offers)delete a.heldBy
@@ -282,6 +288,22 @@ function staffView(s,uid,admin,ctx){
 }
 
 // Adaptateur réservé à l’hébergement privé Sites, derrière son authentification.
+async function readBody(req,maxBytes){
+ if(!req.body)return null
+ const reader=req.body.getReader(),decoder=new TextDecoder()
+ let size=0,text=''
+ try{
+  for(;;){
+   const {done,value}=await reader.read()
+   if(done)break
+   size+=value.byteLength
+   if(size>maxBytes){await reader.cancel();return null}
+   text+=decoder.decode(value,{stream:true})
+  }
+  return JSON.parse(text+decoder.decode())
+ }catch{return null}
+ finally{reader.releaseLock()}
+}
 export default {
  async fetch(req,env) {
   const url=new URL(req.url)
@@ -320,8 +342,9 @@ export default {
    let error
    if(req.method==='POST'){
     if(Number(req.headers.get('content-length'))>500000)return Response.json({error:'Envoi trop volumineux.'},{status:413,headers})
-    const body=await req.json().catch(()=>null)
-    if(!body||body.rev!==(row?.rev||0))return Response.json({error:'Le stock a changé. Actualise puis réessaie.'},{status:409,headers})
+    const body=await readBody(req,500000)
+    if(!body||typeof body.op!=='string')return Response.json({error:'Demande invalide.'},{status:400,headers})
+    if(body.rev!==(row?.rev||0))return Response.json({error:'Le stock a changé. Actualise puis réessaie.'},{status:409,headers})
     if(!founder&&['apply','publish','relist','reserve','clubCode','joinClub','reward'].includes(body.op)){
      const account=await env.DB.prepare('SELECT nickname FROM clients WHERE owner=?').bind(owner).first()
      if(!account)return Response.json({error:'Crée ton profil avant de continuer.'},{status:403,headers})
@@ -350,12 +373,12 @@ export default {
   const json=x=>Response.json(x,{headers})
   if(req.method==='GET')return json(await env.DB.prepare('SELECT nickname, city FROM clients WHERE owner=?').bind(owner).first())
   if(req.method!=='POST'||req.headers.get('origin')!==url.origin||req.headers.get('content-type')!=='application/json')return new Response(null,{status:403,headers})
-  const body=await req.json().catch(()=>null)
+  const body=await readBody(req,4096)
   if(body?.remove===true){
     await env.DB.prepare('DELETE FROM clients WHERE owner=?').bind(owner).run()
     return json(null)
   }
-  if(body.acceptPilot!==true||typeof body?.nickname!=='string'||!body.nickname.trim()||body.nickname.length>32||!Number.isInteger(body.city)||body.city<0||body.city>9)return new Response(null,{status:400,headers})
+  if(body?.acceptPilot!==true||typeof body?.nickname!=='string'||!body.nickname.trim()||body.nickname.length>32||!Number.isInteger(body.city)||body.city<0||body.city>9)return new Response(null,{status:400,headers})
   await env.DB.prepare('INSERT INTO clients(owner,nickname,city) VALUES(?,?,?) ON CONFLICT(owner) DO UPDATE SET nickname=excluded.nickname,city=excluded.city').bind(owner,body.nickname.trim(),String(body.city)).run()
   return json({nickname:body.nickname.trim(),city:String(body.city)})
  }
