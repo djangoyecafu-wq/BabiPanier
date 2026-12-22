@@ -19,7 +19,12 @@ env.DB.batch=stmts=>{
 }
 const alg={name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'}
 const pair=await crypto.subtle.generateKey(alg,true,['sign','verify'])
-globalThis.fetch=async url=>{
+let redirectCerts=false
+globalThis.fetch=async (url,options)=>{
+ // Workers with compatibility_date 2026-01-01 reject redirect: 'error' before I/O.
+ if(options?.redirect==='error')throw new TypeError('Unsupported redirect mode')
+ assert.equal(options?.redirect,'manual')
+ if(redirectCerts)return Response.redirect('https://example.invalid/',302)
  assert.equal(url,env.TEAM_DOMAIN+'/cdn-cgi/access/certs')
  return Response.json({keys:[{...await crypto.subtle.exportKey('jwk',pair.publicKey),kid:'a'}]})
 }
@@ -31,6 +36,14 @@ async function token(sub,more={}){
 const origin='https://beta.example.org'
 const call=(jwt,path='/api/pilot',body,from=origin)=>worker.fetch(new Request(origin+path,{method:body?'POST':'GET',headers:{origin:from,'content-type':'application/json','Cf-Access-Jwt-Assertion':jwt,'oai-authenticated-user-email':env.PILOT_OWNER,'oai-authenticated-user-id':'boss'},body:JSON.stringify(body)}),env)
 const [boss,shop,one,two]=await Promise.all(['boss','shop','one','two'].map(n=>token(n)))
+redirectCerts=true
+const redirected=await call(boss,'/')
+assert.equal(redirected.status,401)
+assert.match(await redirected.text(),/BP12-CERTIFICAT/)
+redirectCerts=false
+const valid=await call(one,'/')
+assert.equal(valid.status,200)
+console.log('Access · redirection refusée, certificat direct accepté')
 for(const jwt of ['',one+'x',await token('boss',{exp:1}),await token('boss',{aud:['else']}),await token('boss',{iss:'another'})])assert.equal((await call(jwt)).status,401)
 assert.equal((await call(boss,'/api/pilot?as=buyer')).status,403)
 assert.equal((await call(one,'/api/pilot',{op:'apply'},'https://other.invalid')).status,403)

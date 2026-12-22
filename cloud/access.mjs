@@ -4,8 +4,8 @@ const decode=s=>JSON.parse(new TextDecoder().decode(bytes(s)))
 let cache
 async function signingKey(issuer,kid){
  if(cache?.issuer!==issuer||cache.until<Date.now()){
-  const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'error',signal:AbortSignal.timeout(5000)})
-  if(!res.ok)throw Error('Access unavailable')
+  const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'manual',signal:AbortSignal.timeout(5000)})
+  if(res.status!==200)throw Error('Access unavailable')
   cache={issuer,until:Date.now()+60000,keys:(await res.json()).keys}
  }
  const key=cache.keys.find(k=>k.kid===kid&&k.kty==='RSA')
