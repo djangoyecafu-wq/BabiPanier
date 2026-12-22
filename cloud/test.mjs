@@ -66,7 +66,7 @@ for(const table of tables(db)){
 }
 console.log('Initialisation D1 réservée au fondateur, schéma conforme aux cinq migrations')
 const html=await (await call(one,'/')).text()
-assert(html.includes('V12 · TEST PRIVÉ'))
+assert(html.includes('V13 · TEST PRIVÉ'))
 const storage=new Map()
 const elements={},document={querySelector:s=>elements[s]??={style:{},options:[{},{},{},{}],insertAdjacentHTML(){},value:'',add(){},showModal(){this.open=true},close(){this.open=false}}}
 const ctx=vm.createContext({document,fetch:(path,opt)=>call(one,path,opt?.body?JSON.parse(opt.body):undefined),crypto,setTimeout,clearTimeout,Option:class{},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},scrollTo(){}})
@@ -87,6 +87,8 @@ const review={op:'review',id:m.id,status:'ok'}
 await act(one,review,400)
 const publish={op:'publish',day:new Date(Date.now()+86400000).toISOString().slice(0,10),allergy:'Blé',storage:'Au frais',name:'Pain test',desc:'Baguettes',k:1,p:1000,old:3000,h:18,img:0,qty:1}
 await act(shop,publish,400)
+await act(boss,{...review,status:'refused',reason:'Précise le repère'})
+await act(shop,{...apply,op:'revise',area:'Zone 4, face au marché'})
 await act(boss,review)
 const photo=Buffer.from([255,216,255,...Array(100).fill(0),255,217])
 const a=(await act(shop,{...publish,photo:'data:image/jpeg;base64,'+photo.toString('base64')})).offers[0]
@@ -96,6 +98,12 @@ assert.deepEqual(Buffer.from(await (await call(one,image)).arrayBuffer()),photo)
 assert.equal(db.prepare('SELECT count(*) n FROM offer_photos').get().n,1)
 await run('request()')
 assert(run("data.length===1&&data[0].name==='Pain test'"))
+await act(shop,{op:'pause',id:a.id})
+await act(one,{op:'reserve',id:a.id,method:0},400)
+await act(shop,{op:'pause',id:a.id})
+await act(shop,{op:'stock',id:a.id,qty:2})
+assert.equal((await state(one)).offers[0].left,2)
+await act(shop,{op:'stock',id:a.id,qty:1})
 const order={op:'reserve',id:a.id,method:0,rev:(await state(one)).rev}
 const results=await Promise.all([one,two].map(t=>call(t,'/api/pilot',order)))
 assert.deepEqual(results.map(r=>r.status).sort(),[200,409])
@@ -140,3 +148,40 @@ for(const [jwt,code] of [['','SESSION'],['invalid','FORMAT'],[await token('boss'
 const normalized={...env,TEAM_DOMAIN:' '+env.TEAM_DOMAIN+'/',ACCESS_AUD:' test '}
 assert.equal((await worker.fetch(new Request(origin+'/',{headers:{'Cf-Access-Jwt-Assertion':boss}}),normalized)).status,200)
 console.log('Diagnostic sans données personnelles et normalisation Access OK')
+
+for(const method of [1,2]){
+ await act(shop,{op:'stock',id:a.id,qty:method+1})
+ const delivery=(await act(one,{op:'reserve',id:a.id,method,express:true,zone:1,spot:0})).own.find(o=>o.status==='waiting')
+ assert.equal(delivery.method,method)
+ assert.equal(delivery.code,null)
+ assert.ok(delivery.charge>0)
+ for(const step of [0,1])await act(shop,{op:'advance',id:delivery.id,step})
+ await act(one,{op:'advance',id:delivery.id,step:2,code:(await state(one)).own.find(o=>o.id===delivery.id).code})
+ assert.equal((await state(one)).own.find(o=>o.id===delivery.id).status,'picked')
+}
+console.log('V13 · correction, stock, Wave et Orange Money avec Babi Express simulés OK')
+
+// Exercise the preview against the generated Worker script without a browser.
+ctx.merchantView=await state(shop)
+ctx.draft={...publish,name:'Pain <test>',photo:'data:image/jpeg;base64,AAAA'}
+const back={focus(){}},confirm={},img={}
+let panel
+document.createElement=()=>({
+ style:{},querySelectorAll:()=>[back,confirm],querySelector:()=>img,
+ remove(){panel=null}
+})
+const form=elements['#entry']={
+ previousElementSibling:{},querySelector:()=>({disabled:false}),
+ elements:{name:{focus(){}}},after(node){panel=node}
+}
+run('state=merchantView;previewOffer(draft)')
+assert.equal(form.hidden,true)
+assert(panel.innerHTML.includes('Pain &lt;test&gt;'))
+assert.equal(img.src,ctx.draft.photo)
+back.onclick()
+assert.equal(form.hidden,false)
+assert.equal(panel,null)
+run('previewOffer(draft)')
+assert.equal(img.src,ctx.draft.photo)
+assert.equal(run('draft.name'),'Pain <test>')
+console.log('V13 · aperçu, échappement, retour et photo conservée OK')

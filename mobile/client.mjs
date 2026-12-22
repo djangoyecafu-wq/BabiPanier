@@ -1,3 +1,4 @@
+import {customer} from '../cloud/customer.mjs'
 import './build.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -8,6 +9,7 @@ function edit(pattern,value){
  assert.notEqual(next,html,'Structure inattendue '+pattern)
  html=next
 }
+customer(edit)
 edit(/const person=.*\n/,"const person='buyer'\n")
 edit(/function chooseRole\(\)[\s\S]*?\/\/ Régression/,"// Régression")
 edit('founder:true,rev:s.rev','founder:false,rev:s.rev')

@@ -1,3 +1,4 @@
+import {customer} from './customer.mjs'
 import {withPhotos} from './photos.mjs'
 import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -14,12 +15,20 @@ edit(/const person=.*\n/,"const person='self'\n")
 edit("$('#persona').hidden=!state.founder","$('#persona').hidden=true")
 edit('Ce profil est lié à ton compte ChatGPT','Ce profil est lié à ton accès BabiPanier')
 edit('deux adresses ChatGPT','deux adresses autorisées dans Cloudflare Access')
-edit('V10 · ESSAI','V12 · TEST PRIVÉ')
+edit('V10 · ESSAI','V13 · TEST PRIVÉ')
 edit('window.setInterval(refresh,20000)','window.setInterval(refresh,10000)')
 edit("extra.innerHTML+=memberPanel()",`extra.innerHTML+=box('<h3>Session privée</h3><p>Les réservations sont simulées. Les profils et le stock sont partagés entre tes appareils.</p><a href="/cdn-cgi/access/logout">Se déconnecter</a>')+memberPanel()`)
 edit("if(quiet&&JSON.stringify(state.team)", "if(quiet&&state.rev===result.rev&&JSON.stringify(state.team)")
 edit(/function catalogPanel\(\)\{[\s\S]*?\n\}/,"function catalogPanel(){return box('<h3>Catalogue des partenaires</h3><p>Seules les offres des commerces validés sont proposées aux clients.</p>')}")
 edit("if(res.status===401||res.status===403&&!body)", "if(res.redirected||res.status===401||res.status===403&&!body)")
+customer(edit)
+edit('function publish(id){',()=>read(new URL('./pro.js',import.meta.url),'utf8')+'\nfunction publish(id){')
+edit("'Publier dans le catalogue test',f=>request({op:'publish'", "'Vérifier mon panier',f=>previewOffer({op:'publish'")
+edit("h:+f.hour+8},'Offre publiée.'))","h:+f.hour+8}))")
+edit('extra.innerHTML=stockLab(mine)+box(h)+',"extra.innerHTML=box(h)+(mine.length?stockLab(mine):'')+")
+edit("+(state.admin?'<small>Tu peux aussi valider les retraits des 12 commerces exemples.</small>':'')+",'+')
+edit("let h='<h2>BabiPanier Pro</h2>'",`let h='<h2>BabiPanier Pro</h2>'+tag(!m||m.status==='refused'?'1 / 3 · Fiche du commerce':m.status==='ok'?'3 / 3 · Gestion des paniers':m.status==='paused'?'Commerce suspendu':'2 / 3 · Validation en cours')`)
+edit(/function review\(id,status\).*\n/,'function review(id,status){confirmShop(id,status)}\n')
 src=src.slice(0,src.lastIndexOf('const html='))
 src=src.slice(0,src.indexOf('  // These headers'))+`
   const diagnostic={}
