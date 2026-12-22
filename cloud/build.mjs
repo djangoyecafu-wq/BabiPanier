@@ -22,8 +22,15 @@ edit(/function catalogPanel\(\)\{[\s\S]*?\n\}/,"function catalogPanel(){return b
 edit("if(res.status===401||res.status===403&&!body)", "if(res.redirected||res.status===401||res.status===403&&!body)")
 src=src.slice(0,src.lastIndexOf('const html='))
 src=src.slice(0,src.indexOf('  // These headers'))+`
-  const account=await identity(req,env)
-  if(!account)return new Response('Connexion Cloudflare Access requise.',{status:401,headers})
+  const diagnostic={}
+  const account=await identity(req,env,diagnostic)
+  if(!account){
+   const code=diagnostic.code||'ACCES'
+   const message=code==='SESSION'?'Ouvre le lien dans ton navigateur habituel et reconnecte-toi.':'Si le problème persiste, communique uniquement le code ci-dessous à l’équipe.'
+   const page='<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BabiPanier · Accès privé</title><style>body{background:#f8faf4;color:#103f30;font:17px/1.5 system-ui;margin:12vh auto;padding:24px;max-width:420px}b{font-size:26px;color:#076447}span{color:#d95606}h1{font-size:24px}a{display:block;color:white;background:#076447;border-radius:16px;text-decoration:none;padding:14px;text-align:center;margin-top:24px}</style><b>Babi<span>Panier</span></b><h1>Connexion privée interrompue</h1><p>'+message+'</p><strong>Code BP12-'+code+'</strong><a href="/">Réessayer</a></html>'
+   if(url.pathname==='/'&&req.method==='GET')return new Response(page,{status:401,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
+   return new Response('Connexion Cloudflare Access requise.',{status:401,headers})
+  }
   const {uid,email}=account
   const founder=email===env.PILOT_OWNER?.trim().toLowerCase()
   if(founder&&url.pathname==='/'&&req.method==='GET'){
@@ -35,7 +42,7 @@ src=src.slice(0,src.indexOf('  // These headers'))+`
 `+src.slice(src.indexOf("  if(url.pathname==='/')"))
 src=src.replace('offers:seed.map(a=>({...a,sid:0,qty:4,open:true}))','offers:[],hideExamples:true')
  .replace("case 'examples':check(","case 'examples':check(b.hide===true&&")
-assert(src.includes('offers:[],hideExamples:true')&&!src.includes('oai-authenticated')&&src.includes('await identity(req,env)'))
+assert(src.includes('offers:[],hideExamples:true')&&!src.includes('oai-authenticated')&&src.includes('await identity(req,env,diagnostic)'))
 src=withPhotos(src)
 mkdirSync('cloud/out',{recursive:true})
 write('cloud/out/worker.mjs',"import {initialize} from '../bootstrap.mjs'\nimport {identity} from '../access.mjs'\n"+src+'const html='+JSON.stringify(html)+';\n')

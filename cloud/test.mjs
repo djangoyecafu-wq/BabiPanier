@@ -116,3 +116,14 @@ console.log('Photos D1 · accès, collision et annulation de publication en cas 
 assert.equal((await call(boss,'/')).status,200)
 assert.equal((await state(one)).offers.length,2)
 console.log('Réouverture sans perte de données OK')
+
+for(const [jwt,code] of [['','SESSION'],['invalid','FORMAT'],[await token('boss',{aud:['other']}),'AUDIENCE'],[await token('boss',{type:'other'}),'TYPE'],[await token('boss',{email:null}),'PROFIL'],[await token('boss',{iss:'another'}),'DOMAINE']]){
+ const result=await call(jwt,'/')
+ assert.equal(result.status,401)
+ const page=await result.text()
+ assert.ok(page.includes('BP12-'+code))
+ assert.ok(!page.includes(env.PILOT_OWNER)&&(!jwt||!page.includes(jwt)))
+}
+const normalized={...env,TEAM_DOMAIN:' '+env.TEAM_DOMAIN+'/',ACCESS_AUD:' test '}
+assert.equal((await worker.fetch(new Request(origin+'/',{headers:{'Cf-Access-Jwt-Assertion':boss}}),normalized)).status,200)
+console.log('Diagnostic sans données personnelles et normalisation Access OK')
