@@ -1,0 +1,24 @@
+{
+  "name": "babipanier-recette",
+  "main": "out/worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "preview_urls": false,
+  "workers_dev": true,
+  "build": {
+    "command": "cd .. && node cloud/build.mjs"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "babipanier-recette",
+      "database_id": "846484d3-b2cc-41f6-8084-077b2ee263d7",
+      "migrations_dir": "../pilot"
+    }
+  ],
+  "keep_vars": true,
+  "secrets": {
+    "required": [
+      "PILOT_OWNER"
+    ]
+  }
+}
