@@ -1,8 +1,6 @@
 {
   // Production publique pilote BabiPanier — Worker et base D1 séparés
   // de babipanier-recette (privée) et du site démo.
-  // database_id volontairement absent : il sera renseigné après création
-  // de la base D1 « babipanier-prod » dans Cloudflare, jamais inventé.
   "name": "babipanier-app",
   "main": "worker.mjs",
   "compatibility_date": "2026-01-01",
@@ -21,7 +19,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "babipanier-prod"
+      "database_name": "babipanier-prod",
+      "database_id": "e08d9339-7fc9-43a3-8f9d-0ccdcd73fccd"
     }
   ]
 }
