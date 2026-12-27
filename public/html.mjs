@@ -4,6 +4,13 @@ export const html=`<!doctype html>
 <title>BabiPanier · Abidjan</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#07553e">
+<meta name="description" content="BabiPanier : paniers surprise anti-gaspillage à Abidjan, retrait sur place.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BabiPanier">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <style>
 body{font-family:system-ui,sans-serif;margin:0;background:#f9faf5;color:#12352a}
 header{background:#07553e;color:#fff;padding:16px}header b{font-size:24px}
@@ -20,6 +27,13 @@ fieldset{border:1px solid #dce5dc;border-radius:12px;margin:10px 0}
 <header><b>BabiPanier</b><div>Paniers surprise anti-gaspillage à Abidjan · retrait sur place uniquement</div></header>
 <main>
 <div id="msg" role="status"></div>
+<section id="install" class="card" hidden>
+<h2>Installer l'application BabiPanier</h2>
+<p>Ajoute BabiPanier sur l'écran d'accueil de ton téléphone : elle s'ouvrira comme une vraie application, en plein écran, sans passer par un store.</p>
+<button id="installBtn" hidden>Installer l'application</button>
+<p id="installIos" hidden><b>Sur iPhone :</b> appuie sur <b>Partager</b> en bas de Safari, puis sur <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.</p>
+<p id="installAndroid" hidden><b>Sur Android :</b> ouvre le menu <b>⋮</b> de Chrome, puis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.</p>
+</section>
 <section id="auth" class="card">
 <h2>Connexion / inscription</h2>
 <label>E-mail ou numéro mobile ivoirien<input id="identifier" autocomplete="username" placeholder="ex. 07 00 00 00 00"></label>
@@ -118,5 +132,29 @@ function renderTeam(me){
     +'</div>').join(''):'<p>Rien en attente.</p>');
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+// Installation PWA : bouton natif Android/Chrome quand il est proposé,
+// instructions manuelles sinon (iPhone Safari ne propose pas de bouton).
+(function(){
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+  if(standalone)return; // déjà installée et ouverte comme application
+  const box=$('install'),btn=$('installBtn');
+  const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  let deferred=null;
+  window.addEventListener('beforeinstallprompt',e=>{
+    e.preventDefault();deferred=e;box.hidden=false;btn.hidden=false;
+    $('installAndroid').hidden=true;
+  });
+  btn.onclick=async()=>{
+    if(!deferred)return;
+    deferred.prompt();
+    const choice=await deferred.userChoice.catch(()=>null);
+    deferred=null;btn.hidden=true;
+    if(choice&&choice.outcome==='accepted'){box.hidden=true;show('BabiPanier est installée sur ton téléphone. Retrouve son icône sur ton écran d’accueil.')}
+    else $('installAndroid').hidden=false;
+  };
+  window.addEventListener('appinstalled',()=>{box.hidden=true});
+  if(isIos){box.hidden=false;$('installIos').hidden=false}
+  else if(/android/i.test(navigator.userAgent)){box.hidden=false;$('installAndroid').hidden=false}
+})();
 load().catch(e=>show(e.message));
 </script></body></html>`

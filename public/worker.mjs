@@ -4,6 +4,8 @@
 // Paiement pilote : lien/numéro Wave manuel, confirmation par l'équipe après
 // vérification dans l'historique Wave, jamais sur capture du client.
 import {html} from './html.mjs'
+import {manifest,serviceWorker} from './pwa.mjs'
+import {icons} from './icons.mjs'
 
 const CITIES=['Cocody','Marcory','Yopougon','Plateau','Treichville','Abobo','Adjamé','Attécoubé','Koumassi','Port-Bouët']
 const ALLERGENS=['arachide','lait','œuf','poisson','gluten','Je ne sais pas']
@@ -301,14 +303,20 @@ export default {
     const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
       'Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'}
     try{
-      if(url.pathname==='/manifest.webmanifest')return Response.json({
-        name:'BabiPanier · Abidjan',short_name:'BabiPanier',lang:'fr-CI',display:'standalone',
-        scope:'/',start_url:'/',theme_color:'#07553e',background_color:'#f9faf5',
-        icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png'},{src:'/icon-512.png',sizes:'512x512',type:'image/png'}]
-      },{headers:{...headers,'Content-Type':'application/manifest+json'}})
-      if(url.pathname==='/sw.js')return new Response(
-        "self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(fetch(e.request))})",
-        {headers:{...headers,'Content-Type':'text/javascript'}})
+      // PWA installable : manifest, service worker et icônes publics.
+      if(url.pathname==='/manifest.webmanifest')return Response.json(manifest,
+        {headers:{...headers,'Cache-Control':'public, max-age=3600',
+          'Content-Type':'application/manifest+json'}})
+      if(url.pathname==='/sw.js')return new Response(serviceWorker,
+        {headers:{...headers,'Cache-Control':'no-cache',
+          'Content-Type':'text/javascript; charset=utf-8','Service-Worker-Allowed':'/'}})
+      if(icons[url.pathname]){
+        const bin=atob(icons[url.pathname])
+        const bytes=new Uint8Array(bin.length)
+        for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i)
+        return new Response(bytes,{headers:{...headers,
+          'Cache-Control':'public, max-age=604800, immutable','Content-Type':'image/png'}})
+      }
       if(url.pathname.startsWith('/api/')){
         const res=await handleApi(req,env,url)
         for(const [k,v] of Object.entries(headers))if(!res.headers.has(k))res.headers.set(k,v)

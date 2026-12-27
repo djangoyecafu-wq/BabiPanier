@@ -103,4 +103,36 @@ assert.match(text,/jamais sur une capture/i)
 assert.equal((await me(client)).queue.length,0)
 assert.equal((await me(client)).pendingShops.length,0)
 
-console.log('Public pilote : auth, rôles, validation commerçant, panier, Wave manuel, retrait, remboursement, expiration OK')
+// PWA installable : manifest, icônes, service worker prudent, bouton d'installation
+const manRes=await worker.fetch(new Request(origin+'/manifest.webmanifest'),env)
+assert.equal(manRes.status,200)
+assert.match(manRes.headers.get('content-type'),/application\/manifest\+json/)
+const man=await manRes.json()
+assert.equal(man.short_name,'BabiPanier');assert.equal(man.display,'standalone')
+assert.equal(man.start_url,'/');assert.equal(man.scope,'/');assert.equal(man.theme_color,'#07553e')
+assert.ok(man.icons.some(i=>i.sizes==='192x192'&&i.type==='image/png'))
+assert.ok(man.icons.some(i=>i.sizes==='512x512'&&i.purpose==='maskable'))
+for(const p of ['/icon-180.png','/icon-192.png','/icon-512.png']){
+  const r=await worker.fetch(new Request(origin+p),env)
+  assert.equal(r.status,200,p);assert.equal(r.headers.get('content-type'),'image/png')
+  const bytes=new Uint8Array(await r.arrayBuffer())
+  assert.deepEqual([...bytes.slice(0,4)],[0x89,0x50,0x4e,0x47],p+' signature PNG')
+  assert.ok(bytes.length>1000,p+' taille')
+}
+const swRes=await worker.fetch(new Request(origin+'/sw.js'),env)
+assert.equal(swRes.status,200)
+const sw=await swRes.text()
+assert.match(sw,/startsWith\('\/api\/'\)/) // API jamais en cache
+assert.match(sw,/method!=='GET'/) // POST/auth/paiements jamais en cache
+assert.match(sw,/navigate/) // pages network-first
+assert.doesNotMatch(sw,/cache\.put\(req[^\n]*api/)
+assert.match(text,/Installer l'application/)
+assert.match(text,/beforeinstallprompt/)
+assert.match(text,/Sur l'écran d'accueil/) // instructions iPhone
+assert.match(text,/apple-touch-icon/)
+assert.match(text,/apple-mobile-web-app-capable/)
+assert.match(text,/<option value="client">Client<\/option>/)
+assert.match(text,/<option value="merchant">Commerçant<\/option>/)
+assert.doesNotMatch(text,/>Admin</) // aucun Admin visible sans connexion fondateur
+
+console.log('Public pilote : auth, rôles, validation commerçant, panier, Wave manuel, retrait, remboursement, expiration, PWA installable OK')
