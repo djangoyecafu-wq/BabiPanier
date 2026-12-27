@@ -1,0 +1,28 @@
+{
+  // Production publique pilote — NOUVEAU Worker et NOUVELLE base D1,
+  // séparés de babipanier-recette (privée) et du site démo babipanier.
+  // Copier en wrangler.jsonc au moment du déploiement validé par Arnaud,
+  // après création de la base D1 « babipanier-prod » et remplacement de l'ID.
+  "name": "babipanier-app",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "vars": {
+    // Identifiants de connexion (e-mail ou mobile CI) du fondateur et de l'équipe.
+    // Rôles recalculés côté serveur, jamais envoyés par le navigateur.
+    "FOUNDER_ID": "REMPLACER_PAR_IDENTIFIANT_ARNAUD",
+    "STAFF_IDS": "REMPLACER_PAR_IDENTIFIANT_CHRIST",
+    // Paiement pilote manuel : lien de paiement Wave et/ou numéro marchand affichés au client.
+    "WAVE_PAYMENT_LINK": "",
+    "WAVE_NUMBER": ""
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "babipanier-prod",
+      "database_id": "REMPLACER_APRES_CREATION_D1"
+    }
+  ]
+}
