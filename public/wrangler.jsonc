@@ -1,0 +1,27 @@
+{
+  // Production publique pilote BabiPanier — Worker et base D1 séparés
+  // de babipanier-recette (privée) et du site démo.
+  // database_id volontairement absent : il sera renseigné après création
+  // de la base D1 « babipanier-prod » dans Cloudflare, jamais inventé.
+  "name": "babipanier-app",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "vars": {
+    // Identifiants de connexion du fondateur et de l'équipe.
+    // Rôles recalculés côté serveur, jamais envoyés par le navigateur.
+    "FOUNDER_ID": "djangoyecafu@gmail.com",
+    "STAFF_IDS": "danielkoutou2006@gmail.com",
+    // Paiement pilote manuel Wave : numéro marchand affiché au client.
+    "WAVE_PAYMENT_LINK": "",
+    "WAVE_NUMBER": "0720650611"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "babipanier-prod"
+    }
+  ]
+}
