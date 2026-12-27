@@ -126,6 +126,7 @@ function change(s,b,user,admin,permission=null){
   check(a?.sid||!s.hideExamples,'Les exemples sont désactivés.')
   check(!a?.sid||a.sid!==shop?.id,'Utilise un profil client distinct pour tester ton propre commerce.')
   const count=b.count??1,express=b.express===true
+  check(!express,'Retrait sur place uniquement pendant le pilote.')
   check(a&&!a.blocked&&!slotClosed(a)&&a.open&&active(a)&&num(count,1,5)&&available(s,a)>=count,'Quantité indisponible. Actualise le catalogue.')
   check(num(b.method,0,4)&&!s.sales.some(x=>x.client===user&&x.aid===a.id&&x.status==='waiting'),'Déjà réservé.')
   if(express)check(num(b.zone,0,cities.length-1)&&num(b.spot,0,2),'Sélectionne un point de livraison fictif.')

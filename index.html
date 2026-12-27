@@ -256,6 +256,7 @@ function change(s,b,user,admin,permission=null){
   check(a?.sid||!s.hideExamples,'Les exemples sont désactivés.')
   check(!a?.sid||a.sid!==shop?.id,'Utilise un profil client distinct pour tester ton propre commerce.')
   const count=b.count??1,express=b.express===true
+  check(!express,'Retrait sur place uniquement pendant le pilote.')
   check(a&&!a.blocked&&!slotClosed(a)&&a.open&&active(a)&&num(count,1,5)&&available(s,a)>=count,'Quantité indisponible. Actualise le catalogue.')
   check(num(b.method,0,4)&&!s.sales.some(x=>x.client===user&&x.aid===a.id&&x.status==='waiting'),'Déjà réservé.')
   if(express)check(num(b.zone,0,cities.length-1)&&num(b.spot,0,2),'Sélectionne un point de livraison fictif.')
@@ -695,13 +696,13 @@ function club(n){
  return '<div class="club"><span>Babi Club · Démo</span><b>'+n+' point'+(n===1?'':'s')+'</b><div class="marks">'+Array.from({length:5},(_,i)=>'<i class="'+(i<(n%5|| (n?5:0))?'earned':'')+'">'+(i<(n%5||(n?5:0))?'✓':i+1)+'</i>').join('')+'</div><small>'+((n&&n%5===0)?'Palier atteint !':(5-n%5)+' point(s) avant le prochain palier.')+' Un point par panier reçu, sans valeur monétaire.</small></div>'
 }
 function aboutBasket(){
- show('<div class="body"><h2>Comment ça marche ?</h2><h3>1 · Choisis ton panier</h3>Le contenu surprise dépend des invendus. Vérifie le prix, les indications du commerçant et le créneau.<h3>2 · Réserve</h3>Choisis le retrait gratuit ou Babi Express. Retrouve ta commande dans Paniers. En cas d’empêchement, annule pour libérer la place.<h3>3 · Confirme la réception</h3>Présente ton code au comptoir ou suis les étapes de la livraison simulée.<p class="alert">Démonstration. Ne te déplace pas et ne paie rien.</p>'+action('Compris','dialog.close()')+'</div>')
+ show('<div class="body"><h2>Comment ça marche ?</h2><h3>1 · Choisis ton panier</h3>Le contenu surprise dépend des invendus. Vérifie le prix, les indications du commerçant et le créneau.<h3>2 · Réserve</h3>Le retrait se fait sur place, chez le commerçant. Retrouve ta commande dans Paniers. En cas d’empêchement, annule pour libérer la place.<h3>3 · Confirme la réception</h3>Présente ton code au comptoir du commerçant.<p class="alert">Démonstration. Ne te déplace pas et ne paie rien.</p>'+action('Compris','dialog.close()')+'</div>')
 }
 function detail(i){
  const a=getOffer(i),o=state.own.find(o=>o.aid===i&&o.status==='waiting')
  const allergy=a.allergy?esc(a.allergy):'Non renseignés. À vérifier auprès du commerce.'
  const storage=a.storage?esc(a.storage):'Non renseignée.'
- show(pic(a)+'<div class="body"><h2>'+a.name+'</h2>'+meta(a)+'<small>'+(state.rehearsal?'Retrait simulé uniquement':'Retrait gratuit ou Babi Express · dès 1 000 FCFA')+'</small><div class="recap"><b>'+money(a.p)+'</b> au lieu de <del>'+money(a.old)+'</del><small>Tu économises '+money(a.old-a.p)+'</small></div><h3>Dans le panier surprise</h3>'+a.desc+'<small>Assortiment variable selon les invendus.</small><div class="facts"><p><strong>Allergènes</strong> '+allergy+'</p><p><strong>Conservation</strong> '+storage+'</p><small>Indications déclaratives. Une information manquante ne garantit pas l’absence d’allergènes.</small></div>'+link('Voir le commerce','shop('+i+')')+' '+link('Partager via WhatsApp','share('+i+')')+(o?action('Suivre ma commande','dialog.close();go(2)'):a.sid&&a.sid===ownShop()?.id?'<p>Ton commerce · Pour réserver, utilise un profil client distinct.</p>':a.left&&a.visible?action('Continuer · '+money(a.p),'checkout('+i+')'):'<p>Ce panier est indisponible.</p>')+'</div>')
+ show(pic(a)+'<div class="body"><h2>'+a.name+'</h2>'+meta(a)+'<small>Retrait sur place uniquement · dès 1 000 FCFA</small><div class="recap"><b>'+money(a.p)+'</b> au lieu de <del>'+money(a.old)+'</del><small>Tu économises '+money(a.old-a.p)+'</small></div><h3>Dans le panier surprise</h3>'+a.desc+'<small>Assortiment variable selon les invendus.</small><div class="facts"><p><strong>Allergènes</strong> '+allergy+'</p><p><strong>Conservation</strong> '+storage+'</p><p>Panier surprise du jour : si tu as une allergie, demande au commerçant avant de manger.</p><small>Indications déclaratives. Une information manquante ne garantit pas l’absence d’allergènes.</small></div>'+link('Voir le commerce','shop('+i+')')+' '+link('Partager via WhatsApp','share('+i+')')+(o?action('Suivre ma commande','dialog.close();go(2)'):a.sid&&a.sid===ownShop()?.id?'<p>Ton commerce · Pour réserver, utilise un profil client distinct.</p>':a.left&&a.visible?action('Continuer · '+money(a.p),'checkout('+i+')'):'<p>Ce panier est indisponible.</p>')+'</div>')
 }
 const landmarks=['Portail bleu · rue des Manguiers','Entrée du marché démo','Résidence Soleil · bâtiment B']
 const progressNames=['En préparation','Prête au commerce','En chemin','Livrée']
@@ -713,26 +714,24 @@ function checkout(i){
  if(requiresProfile()){resumeBasket=i;begin(0);return}
  const a=getOffer(i)
  show('<div class="body">'+link('‹ Retour au détail','detail('+i+')')+'<h2>Ma réservation</h2><b>'+a.name+'</b><small>'+a.shop+' · '+a.city+' · '+money(a.p)+' par panier</small><form id="basketForm">'+select('Quantité','count',Array.from({length:Math.min(5,a.left)},(_,k)=>(k+1)+' panier'+(k?'s':'')))+
- '<fieldset class="dispatch"><legend>Comment le recevoir ?</legend><label><input type="radio" name="ship" value="0" checked><span>Retrait sur place<small>'+period(a)+' · '+(a.area||areas[cities.indexOf(a.city)])+'</small></span><em>Gratuit</em></label>'+(state.rehearsal?'':'<label><input type="radio" name="ship"  value="1"><span>Babi Express<small>Livraison simulée</small></span><em id="quote">dès '+money(1000)+'</em></label>')+'</fieldset>'+
- '<div id="destination" hidden>'+select('Commune de livraison','zone',cities,cities.indexOf(a.city))+select('Repère fictif','spot',landmarks)+'<small>Départ depuis '+a.city+' · '+period(a)+'. Aucun coursier contacté.</small></div>'+select('Paiement simulé','mode',state.rehearsal?[modes[0]]:modes)+'<div class="recap" aria-live="polite" id="bill">Total · '+money(a.p)+'</div><small>Test uniquement. Aucun paiement, aucun déplacement.</small><button class="action" type="submit">Confirmer la simulation</button></form></div>')
+ '<fieldset class="dispatch"><legend>Retrait</legend><label><input type="radio" name="ship" value="0" checked><span>Retrait sur place uniquement<small>'+period(a)+' · '+(a.area||areas[cities.indexOf(a.city)])+'</small></span><em>Gratuit</em></label></fieldset>'+
+select('Paiement simulé','mode',state.rehearsal?[modes[0]]:modes)+'<div class="recap" aria-live="polite" id="bill">Total · '+money(a.p)+'</div><small>Test uniquement. Aucun paiement, aucun déplacement.</small><button class="action" type="submit">Confirmer la simulation</button></form></div>')
  const form=$('#basketForm')
  if(!form.elements)return
  function readOrder(){
   const f=new FormData(form)
-  return {count:Number(f.get('count'))+1,express:f.get('ship')==='1',zone:Number(f.get('zone')),spot:Number(f.get('spot')),method:Number(f.get('mode'))}
+  return {count:Number(f.get('count'))+1,express:false,method:Number(f.get('mode'))}
  }
  form.onchange=()=>{
-  const {count,express,zone}=readOrder()
-  const charge=express?shipping(a,zone):0,total=a.p*count+charge,saved=a.old*count-total
-  $('#destination').hidden=!express
-  if(!state.rehearsal)$('#quote').textContent=express?money(charge):'dès '+money(1000)
-  form.elements.mode.options[0].textContent=express?'À la livraison':'Au retrait'
-  $('#bill').innerHTML='<small>'+count+' × '+money(a.p)+' · '+(express?'Livraison '+money(charge):'Retrait gratuit')+'</small><b>Total · '+money(total)+'</b><small>'+(saved>0?'Économie nette de '+money(saved):saved===0?'La livraison absorbe toute l’économie.':money(-saved)+' au-dessus du prix initial. Le retrait reste gratuit.')+'</small>'
+  const {count}=readOrder()
+  const total=a.p*count,saved=a.old*count-total
+  form.elements.mode.options[0].textContent='Au retrait'
+  $('#bill').innerHTML='<small>'+count+' × '+money(a.p)+' · '+'Retrait gratuit'+'</small><b>Total · '+money(total)+'</b><small>'+(saved>0?'Économie nette de '+money(saved):'Prix identique à la valeur initiale.')+'</small>'
  }
  form.onsubmit=e=>{e.preventDefault();const f=readOrder();if(f.method)testPayment(i,f);else reserve(i,f)}
  form.onchange()
 }
-function reserve(id,options={count:1,method:0}){request({op:'reserve',id,...options},options.express?'Babi Express · livraison simulée.':'Panier réservé pour le test.',2)}
+function reserve(id,options={count:1,method:0}){request({op:'reserve',id,...options,express:false},'Panier réservé pour le test.',2)}
 function advance(id,step){
  if(step===2)return modalForm('Réception simulée','<small>Saisis le code du panier pour terminer le test de livraison.</small>'+field('Code de réception','code',8),'Confirmer la réception',f=>request({op:'advance',step,id,code:f.code.trim().toUpperCase()},'Livraison simulée terminée.'))
  request({op:'advance',id,step},step===0?'Panier prêt.':'Départ simulé.')
@@ -822,10 +821,28 @@ function verify(id){modalForm('Retrait n° '+id,field('Code à 8 caractères','c
 function rate(id){modalForm('Noter le panier',select('Note','rating',['1 / 5','2 / 5','3 / 5','4 / 5','5 / 5'],4),'Enregistrer',f=>request({op:'rate',id,rating:+f.rating+1},'Note enregistrée.'))}
 function reportIssue(id){modalForm('Réclamation',field('Décris le problème sans donnée personnelle','issue',180),'Envoyer à l’administration',f=>request({op:'report',id,issue:f.issue},'Signalement transmis.'))}
 function resolveIssue(id){request({op:'resolve',id},'Réclamation traitée.')}
+const allergens=['arachide','lait','œuf','poisson','gluten']
+function foodChecks(a){
+ const alg=norm(a.allergy||''),sto=norm(a.storage||'')
+ const tick=(name,label,on)=>'<label class="tick"><input type="checkbox" name="'+name+'" '+(on?'checked':'')+'>'+label+'</label>'
+ return '<fieldset class="dispatch"><legend>Conservation</legend>'
+  +tick('eatToday',"À manger aujourd'hui",sto.includes('aujourd'))
+  +tick('keepCold','À garder au frais',/frais|frigo|refriger/.test(sto))
+  +'</fieldset><fieldset class="dispatch"><legend>Peut contenir :</legend>'
+  +allergens.map(x=>tick('alg_'+x,x,alg.includes(norm(x))||(x==='œuf'&&alg.includes('oeuf')))).join('')
+  +tick('alg_unknown','Je ne sais pas',/sais pas|non determin|inconnu/.test(alg))
+  +'<small>Coche ce que tu sais. Sans case allergène, on affichera « Je ne sais pas ».</small></fieldset>'
+}
+function foodInfo(f){
+ const picked=allergens.filter(x=>f['alg_'+x]==='on')
+ const allergy=f.alg_unknown==='on'||!picked.length?'Je ne sais pas':'Peut contenir : '+picked.join(', ')
+ const storage=[f.eatToday==='on'?"À manger aujourd'hui":'',f.keepCold==='on'?'À garder au frais':''].filter(Boolean).join(' · ')||"À manger aujourd'hui"
+ return {allergy,storage}
+}
 function publish(id){
  let photo=null,version=0
  const a=getOffer(id)||{}
- modalForm('Publier un panier',field('Nom','name',48,a.name?state.offers.find(x=>x.id===id).name:'')+field('Contenu possible','desc',120,a.desc?state.offers.find(x=>x.id===id).desc:'')+field('Allergènes ou « non déterminés »','allergy',120,a.allergy||'')+field('Consigne de conservation','storage',120,a.storage||'')+select('Catégorie','kind',cats.slice(1),(a.k||1)-1)+photoInput+select('Visuel de secours','img',['Viennoiseries','Poulet','Fruits','Légumes','Pains','Alloco'],a.img)+number('Quantité','qty',a.qty||5,99)+number('Valeur en FCFA','old',a.old||5000)+number('Prix réduit en FCFA','p',a.p||2000)+slotInput(a.h||18)+'<div class="recap" id="net"></div>','Publier dans le catalogue test',f=>request({op:'publish',photo,allergy:f.allergy,storage:f.storage,day:f.day,name:f.name.trim(),desc:f.desc.trim(),k:+f.kind+1,img:+f.img,qty:+f.qty,old:+f.old,p:+f.p,h:+f.hour+8},'Offre publiée.'))
+ modalForm('Publier un panier',field('Nom','name',48,a.name?state.offers.find(x=>x.id===id).name:'')+field('Contenu possible','desc',120,a.desc?state.offers.find(x=>x.id===id).desc:'')+foodChecks(a)+select('Catégorie','kind',cats.slice(1),(a.k||1)-1)+photoInput+select('Visuel de secours','img',['Viennoiseries','Poulet','Fruits','Légumes','Pains','Alloco'],a.img)+number('Quantité','qty',a.qty||5,99)+number('Valeur en FCFA','old',a.old||3000)+number('Prix réduit en FCFA','p',a.p||1500)+'<small>Prix cible du pilote : 1 000 à 1 500 FCFA le panier, discussion possible jusqu’à 2 500 FCFA selon le commerce.</small>'+slotInput(a.h||18)+'<div class="recap" id="net"></div>','Publier dans le catalogue test',f=>request({op:'publish',photo,...foodInfo(f),day:f.day,name:f.name.trim(),desc:f.desc.trim(),k:+f.kind+1,img:+f.img,qty:+f.qty,old:+f.old,p:+f.p,h:+f.hour+8},'Offre publiée.'))
  if(typeof window!=='undefined')liveNet()
  const file=$('#entry input[type=file]'),btn=$('#entry button'),preview=$('#sample'),status=$('#imgStatus')
  file.onchange=async()=>{

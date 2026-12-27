@@ -151,15 +151,16 @@ console.log('Diagnostic sans données personnelles et normalisation Access OK')
 
 for(const method of [1,2]){
  await act(shop,{op:'stock',id:a.id,qty:method+1})
- const delivery=(await act(one,{op:'reserve',id:a.id,method,express:true,zone:1,spot:0})).own.find(o=>o.status==='waiting')
- assert.equal(delivery.method,method)
- assert.equal(delivery.code,null)
- assert.ok(delivery.charge>0)
- for(const step of [0,1])await act(shop,{op:'advance',id:delivery.id,step})
- await act(one,{op:'advance',id:delivery.id,step:2,code:(await state(one)).own.find(o=>o.id===delivery.id).code})
- assert.equal((await state(one)).own.find(o=>o.id===delivery.id).status,'picked')
+ await act(one,{op:'reserve',id:a.id,method,express:true,zone:1,spot:0},400)
+ const order=(await act(one,{op:'reserve',id:a.id,method})).own.find(o=>o.status==='waiting')
+ assert.equal(order.method,method)
+ assert.equal(order.express,false)
+ assert.equal(order.charge,0)
+ assert.ok(order.code)
+ await act(shop,{op:'pickup',id:order.id,code:order.code})
+ assert.equal((await state(one)).own.find(o=>o.id===order.id).status,'picked')
 }
-console.log('V13 · correction, stock, Wave et Orange Money avec Babi Express simulés OK')
+console.log('V13 · correction, stock, Wave et Orange Money simulés, retrait uniquement OK')
 
 // Exercise the preview against the generated Worker script without a browser.
 ctx.merchantView=await state(shop)
