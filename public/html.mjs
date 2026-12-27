@@ -54,6 +54,7 @@ fieldset{border:1px solid #dce5dc;border-radius:12px;margin:10px 0}
 <p>Paiement par Wave : ta réservation bloque le panier 30 minutes. Paie le montant exact avec la référence de commande, puis l’équipe BabiPanier confirme après vérification dans l’historique Wave — jamais sur une capture d’écran. Sans paiement sous 30 minutes, la réservation expire et le panier repart en vente.</p>
 <p>Si le commerçant annule une commande payée : remboursement intégral. Premier non-retrait pendant le pilote : avoir du montant payé. Non-retraits suivants : pas d’avoir.</p>
 </section>
+<p><small><a href="/privacy">Politique de confidentialité</a> · Contact : djangoyecafu@gmail.com</small></p>
 </main>
 <script>
 let state=null;

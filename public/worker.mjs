@@ -6,6 +6,7 @@
 import {html} from './html.mjs'
 import {manifest,serviceWorker} from './pwa.mjs'
 import {icons} from './icons.mjs'
+import {assetLinks,privacyHtml} from './legal.mjs'
 
 const CITIES=['Cocody','Marcory','Yopougon','Plateau','Treichville','Abobo','Adjamé','Attécoubé','Koumassi','Port-Bouët']
 const ALLERGENS=['arachide','lait','œuf','poisson','gluten','Je ne sais pas']
@@ -317,6 +318,13 @@ export default {
         return new Response(bytes,{headers:{...headers,
           'Cache-Control':'public, max-age=604800, immutable','Content-Type':'image/png'}})
       }
+      // Confidentialité (Google Play) et Digital Asset Links (TWA Android).
+      if(url.pathname==='/privacy')
+        return new Response(privacyHtml,{headers:{...headers,'Cache-Control':'public, max-age=3600',
+          'Content-Type':'text/html; charset=utf-8',
+          'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"}})
+      if(url.pathname==='/.well-known/assetlinks.json')
+        return Response.json(assetLinks,{headers:{...headers,'Cache-Control':'public, max-age=3600'}})
       if(url.pathname.startsWith('/api/')){
         const res=await handleApi(req,env,url)
         for(const [k,v] of Object.entries(headers))if(!res.headers.has(k))res.headers.set(k,v)

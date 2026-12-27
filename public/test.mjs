@@ -135,4 +135,18 @@ assert.match(text,/<option value="client">Client<\/option>/)
 assert.match(text,/<option value="merchant">Commerçant<\/option>/)
 assert.doesNotMatch(text,/>Admin</) // aucun Admin visible sans connexion fondateur
 
-console.log('Public pilote : auth, rôles, validation commerçant, panier, Wave manuel, retrait, remboursement, expiration, PWA installable OK')
+// Confidentialité Google Play et Digital Asset Links TWA
+const priv=await worker.fetch(new Request(origin+'/privacy'),env)
+assert.equal(priv.status,200)
+const privText=await priv.text()
+assert.match(privText,/Politique de confidentialité/)
+assert.match(privText,/ne vendons pas tes données/i)
+assert.match(privText,/djangoyecafu@gmail\.com/)
+assert.match(text,/href="\/privacy"/)
+const links=await worker.fetch(new Request(origin+'/.well-known/assetlinks.json'),env)
+assert.equal(links.status,200)
+const linksJson=await links.json()
+assert.equal(linksJson[0].target.package_name,'com.babipanier.app')
+assert.match(linksJson[0].target.sha256_cert_fingerprints[0],/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/)
+
+console.log('Public pilote : auth, rôles, validation commerçant, panier, Wave manuel, retrait, remboursement, expiration, PWA installable, confidentialité, assetlinks OK')

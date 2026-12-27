@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+// BabiPanier Android : Trusted Web Activity vers https://babipanier.com
+// Signature : clé d'upload Play conservée hors dépôt (hidden_files).
+// En CI, fournir BABIPANIER_KEYSTORE / BABIPANIER_KEYSTORE_PASSWORD /
+// BABIPANIER_KEY_ALIAS / BABIPANIER_KEY_PASSWORD via secrets GitHub.
+def keystorePath = System.getenv('BABIPANIER_KEYSTORE')
+
+android {
+    namespace 'com.babipanier.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.babipanier.app'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('BABIPANIER_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('BABIPANIER_KEY_ALIAS') ?: 'babipanier-upload'
+                keyPassword System.getenv('BABIPANIER_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystorePath) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
