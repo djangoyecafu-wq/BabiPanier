@@ -149,4 +149,48 @@ const linksJson=await links.json()
 assert.equal(linksJson[0].target.package_name,'com.babipanier.app')
 assert.match(linksJson[0].target.sha256_cert_fingerprints[0],/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/)
 
-console.log('Public pilote : auth, rôles, validation commerçant, panier, Wave manuel, retrait, remboursement, expiration, PWA installable, confidentialité, assetlinks OK')
+// Mot de passe oublié assisté : demande générique, code équipe à usage unique
+assert.match(text,/Mot de passe oublié/)
+assert.match(text,/Demander un code temporaire/)
+const unknownReset=await act(null,{op:'requestReset',identifier:'inconnu@example.org'})
+assert.match(unknownReset.data.message,/Si un compte existe/)
+assert.equal((await me(christ)).resetRequests.length,0) // aucune fuite d'existence de compte
+await act(null,{op:'requestReset',identifier:'client@example.org'})
+await act(null,{op:'requestReset',identifier:'client@example.org'}) // doublon dédupliqué
+let resetQueue=(await me(christ)).resetRequests
+assert.equal(resetQueue.length,1);assert.equal(resetQueue[0].identifier,'client@example.org')
+assert.equal((await me(client)).resetRequests.length,0) // invisible hors équipe
+await act(client,{op:'issueResetCode',id:resetQueue[0].id},400) // client ne génère pas de code
+const issued=await act(christ,{op:'issueResetCode',id:resetQueue[0].id})
+const codeMatch=issued.data.message.match(/([A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{2})/)
+assert.ok(codeMatch,'code temporaire affiché une fois à l’équipe')
+const resetCode=codeMatch[1]
+// Le code n'est jamais stocké en clair
+const stored=db.prepare('SELECT code_hash,status FROM reset_requests WHERE id=?').get(resetQueue[0].id)
+assert.equal(stored.status,'issued');assert.doesNotMatch(stored.code_hash,new RegExp(resetCode.replaceAll('-','')))
+// Mauvais code refusé, bon code : nouveau mot de passe, sessions invalidées, connexion immédiate
+await act(null,{op:'resetPassword',identifier:'client@example.org',code:'AAAA-AAAA-AA',password:'nouveaumdp1'},400)
+const resetDone=await act(null,{op:'resetPassword',identifier:'client@example.org',code:resetCode.toLowerCase(),password:'nouveaumdp1'})
+assert.ok(resetDone.cookie)
+assert.equal((await me(client)).user,null) // ancienne session invalidée
+assert.equal((await me(resetDone.cookie.split(';')[0])).user.identifier,'client@example.org')
+await act(null,{op:'login',identifier:'client@example.org',password:'motdepasse4'},400) // ancien mot de passe mort
+await act(null,{op:'login',identifier:'client@example.org',password:'nouveaumdp1'})
+await act(null,{op:'resetPassword',identifier:'client@example.org',code:resetCode,password:'autremdp123'},400) // usage unique
+assert.equal((await me(christ)).resetRequests.length,0)
+// Code expiré refusé
+await act(null,{op:'requestReset',identifier:'client2@example.org'})
+resetQueue=(await me(boss)).resetRequests
+const issued2=await act(boss,{op:'issueResetCode',id:resetQueue[0].id})
+const code2=issued2.data.message.match(/([A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{2})/)[1]
+db.prepare('UPDATE reset_requests SET expires_at=? WHERE id=?').run(Date.now()-1000,resetQueue[0].id)
+await act(null,{op:'resetPassword',identifier:'client2@example.org',code:code2,password:'nouveaumdp2'},400)
+// Fondateur : inscription Client/Commerçant seulement, mais espace fondateur après connexion
+assert.equal((await me(boss)).user.founder,true)
+assert.ok(Array.isArray((await me(boss)).resetRequests))
+// Changement de mot de passe connecté : actuel exigé
+await act(boss,{op:'changePassword',currentPassword:'mauvais',password:'nouveaumdp3'},400)
+await act(boss,{op:'changePassword',currentPassword:'motdepasse1',password:'nouveaumdp3'})
+await act(null,{op:'login',identifier:'boss@example.org',password:'nouveaumdp3'})
+
+console.log('Public pilote : auth, rôles, validation commerçant, panier, Wave manuel, retrait, remboursement, expiration, PWA installable, confidentialité, assetlinks, mot de passe oublié assisté OK')

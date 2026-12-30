@@ -81,3 +81,17 @@ CREATE TABLE IF NOT EXISTS audit (
   target TEXT NOT NULL DEFAULT '',
   ts INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS reset_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  identifier TEXT NOT NULL,
+  code_hash TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','issued','used','expired')),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER,
+  created_at INTEGER NOT NULL,
+  issued_by TEXT NOT NULL DEFAULT '',
+  issued_at INTEGER,
+  used_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_reset_user ON reset_requests(user_id, status, created_at);

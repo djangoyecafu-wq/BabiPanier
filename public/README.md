@@ -34,8 +34,14 @@ site démo statique. Aucun déploiement public sans validation finale d'Arnaud.
   être créé avec un identifiant non vérifié. Le garde-fou est la validation
   manuelle des commerçants par Christ/Arnaud et la confirmation manuelle des
   paiements. Ajouter OTP téléphone ou e-mail avant montée en charge.
-- Pas de récupération de mot de passe automatisée : réinitialisation manuelle
-  par l'équipe au pilote, à outiller ensuite.
+- Mot de passe oublié assisté (30 décembre 2026) : demande depuis la page de
+  connexion (réponse générique, sans révéler si le compte existe), code
+  temporaire à usage unique généré par l'équipe (fondateur/Christ) dans son
+  espace, haché côté serveur, valable 1 heure, 5 essais maximum, transmis
+  par WhatsApp ou en personne après vérification d'identité. Aucun envoi
+  e-mail/SMS automatique au pilote ; passer à un OTP e-mail/téléphone avant
+  montée en charge. La table `reset_requests` est créée par le Worker si
+  elle n'existe pas encore (pas de migration manuelle D1 nécessaire).
 - Photos de paniers non incluses dans ce module (la recette les gère) : à
   ajouter via R2 ou D1 après le premier pilote si les commerçants le demandent.
 - Reversements commerçants manuels, suivi dans les commandes du commerce

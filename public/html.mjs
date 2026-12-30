@@ -42,6 +42,15 @@ fieldset{border:1px solid #dce5dc;border-radius:12px;margin:10px 0}
 <label>Type de compte (inscription)<select id="kind"><option value="client">Client</option><option value="merchant">Commerçant</option></select></label>
 <button onclick="auth('login')">Se connecter</button>
 <button class="ghost" onclick="auth('signup')">Créer mon compte</button>
+<p><button class="ghost" onclick="document.getElementById('reset').hidden=!document.getElementById('reset').hidden">Mot de passe oublié ?</button></p>
+<div id="reset" hidden>
+<h3>Mot de passe oublié</h3>
+<p><small>1. Entre ton e-mail ou ton numéro mobile ci-dessus, puis demande un code. 2. L’équipe BabiPanier te transmet un code temporaire par WhatsApp ou par ton canal habituel, valable 1 heure. 3. Entre ce code et ton nouveau mot de passe ci-dessous. Ne partage ce code avec personne d’autre.</small></p>
+<button class="ghost" onclick="act('requestReset',{identifier:document.getElementById('identifier').value})">Demander un code temporaire</button>
+<label>Code temporaire reçu<input id="resetCode" autocomplete="one-time-code" placeholder="XXXX-XXXX-XX"></label>
+<label>Nouveau mot de passe (8 caractères minimum)<input id="resetPassword" type="password" autocomplete="new-password"></label>
+<button onclick="act('resetPassword',{identifier:document.getElementById('identifier').value,code:document.getElementById('resetCode').value,password:document.getElementById('resetPassword').value})">Réinitialiser mon mot de passe</button>
+</div>
 <p><small>Aucun code secret Wave ou Orange Money ne te sera jamais demandé ici.</small></p>
 </section>
 <section id="me" class="card" hidden></section>
@@ -77,7 +86,9 @@ async function load(){
   const u=me.user;
   $('auth').hidden=!!u;$('me').hidden=!u;$('orders').hidden=!u;
   if(u){
-    $('me').innerHTML='<h2>Bonjour '+esc(u.name)+'</h2><p>'+esc(u.identifier)+' · '+(u.kind==='merchant'?'Commerçant':'Client')+(u.founder?' · Fondateur':'')+(u.staff?' · Équipe BabiPanier':'')+(u.credit?' · Avoir : '+money(u.credit):'')+'</p><button class="ghost" onclick="act(\\'logout\\')">Se déconnecter</button>';
+    $('me').innerHTML='<h2>Bonjour '+esc(u.name)+'</h2><p>'+esc(u.identifier)+' · '+(u.kind==='merchant'?'Commerçant':'Client')+(u.founder?' · Fondateur':'')+(u.staff?' · Équipe BabiPanier':'')+(u.credit?' · Avoir : '+money(u.credit):'')+'</p>'
+    +'<details><summary>Changer mon mot de passe</summary><label>Mot de passe actuel<input id="curPass" type="password" autocomplete="current-password"></label><label>Nouveau mot de passe (8 caractères minimum)<input id="newPass" type="password" autocomplete="new-password"></label><button class="ghost" onclick="act(\'changePassword\',{currentPassword:document.getElementById(\'curPass\').value,password:document.getElementById(\'newPass\').value})">Modifier</button></details>'
+    +'<button class="ghost" onclick="act(\\'logout\\')">Se déconnecter</button>';
     $('orderList').innerHTML=me.orders.length?me.orders.map(o=>{
       let extra='';
       if(o.status==='pending_payment')extra='<p><b>À payer sous 30 minutes :</b> '+money(o.amount)+' par Wave, référence <b>'+esc(o.id)+'</b>'+(me.wave.link?' · <a href="'+esc(me.wave.link)+'" target="_blank" rel="noopener">Lien de paiement Wave</a>':'')+(me.wave.number?' · numéro '+esc(me.wave.number):'')+'<br><small>L’équipe confirme après vérification dans l’historique Wave. N’envoie pas de capture comme preuve.</small></p>';
@@ -124,7 +135,9 @@ function renderTeam(me){
   const el=$('team');const u=me.user;
   if(!u||!(u.founder||u.staff)){el.hidden=true;return}
   el.hidden=false;
-  el.innerHTML='<h2>Équipe BabiPanier</h2><h3>Commerces en validation</h3>'
+  el.innerHTML='<h2>Équipe BabiPanier</h2><h3>Mots de passe oubliés</h3>'
+  +((me.resetRequests||[]).length?me.resetRequests.map(r=>'<div class="card"><b>'+esc(r.name)+'</b> · '+esc(r.identifier)+' · '+esc(r.kind==='merchant'?'Commerçant':'Client')+'<br>Demande : '+esc(r.status==='issued'?'code déjà généré':'en attente de code')+'<br><small>Vérifie que c’est bien la personne (WhatsApp habituel ou en personne) avant de transmettre le code.</small><br><button onclick="act(\'issueResetCode\',{id:'+r.id+'})">Générer un code temporaire</button></div>').join(''):'<p>Aucune demande en attente.</p>')
+  +'<h3>Commerces en validation</h3>'
   +(me.pendingShops.length?me.pendingShops.map(s=>'<div class="card"><b>'+esc(s.name)+'</b> · '+esc(s.area)+' · '+esc(s.city)+' · '+esc(s.phone_wave)+'<br><button onclick="act(\\'reviewShop\\',{id:'+s.id+',status:\\'ok\\'})">Valider</button> <button class="ghost" onclick="act(\\'reviewShop\\',{id:'+s.id+',status:\\'refused\\',reason:prompt(\\'Corrections demandées ?\\')||\\'\\'})">Refuser</button></div>').join(''):'<p>Aucun commerce en attente.</p>')
   +'<h3>Paiements Wave à vérifier / remboursements</h3>'
   +(me.queue.length?me.queue.map(o=>'<div class="card"><b>'+esc(o.id)+'</b> · '+esc(o.offer)+' · '+esc(o.shop)+' · '+money(o.amount)+' · '+esc(o.status)

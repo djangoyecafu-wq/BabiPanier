@@ -14,6 +14,7 @@ const STORAGE=["À manger aujourd'hui",'À garder au frais']
 const FEE_RATE=15
 const ORDER_TTL_MS=30*60*1000
 const SESSION_MS=30*24*3600*1000
+const RESET_TTL_MS=60*60*1000 // code temporaire de réinitialisation : 1 heure
 const enc=new TextEncoder()
 const hex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('')
 const check=(ok,msg='Action non autorisée.')=>{if(!ok)throw new Error(msg)}
@@ -86,6 +87,35 @@ async function startSession(env,userId){
 }
 const sessionCookie=token=>`bp_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_MS/1000}`
 
+// Réinitialisation de mot de passe assistée (pilote, sans coût e-mail/SMS) :
+// l'utilisateur demande, l'équipe (fondateur/Christ) génère un code temporaire
+// à usage unique, haché côté serveur, expirant sous 1 heure, et le transmet
+// par le canal habituel (WhatsApp / en personne). Jamais de code en clair en base.
+async function ensureResetTable(db){
+  await db.prepare(`CREATE TABLE IF NOT EXISTS reset_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    identifier TEXT NOT NULL,
+    code_hash TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','issued','used','expired')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at INTEGER,
+    created_at INTEGER NOT NULL,
+    issued_by TEXT NOT NULL DEFAULT '',
+    issued_at INTEGER,
+    used_at INTEGER
+  )`).run()
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_reset_user ON reset_requests(user_id, status, created_at)').run()
+}
+const normalizeResetCode=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')
+function newResetCode(){
+  const alphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789' // sans 0/O/1/I/L, lisible au téléphone
+  const bytes=crypto.getRandomValues(new Uint8Array(10))
+  const raw=[...bytes].map(b=>alphabet[b%alphabet.length]).join('')
+  return raw.slice(0,4)+'-'+raw.slice(4,8)+'-'+raw.slice(8)
+}
+const resetCodeHash=(identifier,code)=>sha256('bp-reset:'+identifier+':'+normalizeResetCode(code))
+
 async function catalog(env){
   await expireOrders(env.DB)
   const {results}=await env.DB.prepare(`
@@ -108,7 +138,7 @@ async function handleApi(req,env,url){
   if(req.method==='GET'&&url.pathname==='/api/catalog')return Response.json({offers:await catalog(env),cities:CITIES})
   const user=await currentUser(req,env)
   if(req.method==='GET'&&url.pathname==='/api/me'){
-    let shop=null,orders=[],proOrders=[],queue=[],pendingShops=[]
+    let shop=null,orders=[],proOrders=[],queue=[],pendingShops=[],resetRequests=[]
     if(user){
       await expireOrders(db)
       shop=await db.prepare('SELECT id,name,area,city,phone_wave,status,reason FROM shops WHERE owner_id=?').bind(user.id).first()
@@ -129,9 +159,16 @@ async function handleApi(req,env,url){
           WHERE o.status IN ('pending_payment','refund_due') ORDER BY o.created_at DESC LIMIT 100`).all()).results
         pendingShops=(await db.prepare(
           "SELECT id,name,area,city,phone_wave,status,created_at FROM shops WHERE status='pending' ORDER BY created_at").all()).results
+        await ensureResetTable(db)
+        await db.prepare("UPDATE reset_requests SET status='expired' WHERE status='issued' AND expires_at<?")
+          .bind(Date.now()).run()
+        resetRequests=(await db.prepare(
+          `SELECT r.id,r.identifier,r.status,r.created_at,r.issued_at,r.expires_at,u.name,u.kind
+           FROM reset_requests r JOIN users u ON u.id=r.user_id
+           WHERE r.status IN ('pending','issued') ORDER BY r.created_at`).all()).results
       }
     }
-    return Response.json({user:publicUser(user),shop,orders,proOrders,queue,pendingShops,
+    return Response.json({user:publicUser(user),shop,orders,proOrders,queue,pendingShops,resetRequests,
       wave:{link:env.WAVE_PAYMENT_LINK||'',number:env.WAVE_NUMBER||''},fee:FEE_RATE,cities:CITIES})
   }
   check(req.method==='POST'&&req.headers.get('origin')===url.origin&&req.headers.get('content-type')==='application/json','Demande refusée.')
@@ -160,6 +197,54 @@ async function handleApi(req,env,url){
     check(row&&timingSafeEqual(await hashPassword(body.password,row.salt),row.pass_hash),'Identifiant ou mot de passe incorrect.')
     const token=await startSession(env,row.id)
     return Response.json({ok:true},{headers:{'Set-Cookie':sessionCookie(token)}})
+  }
+  if(body.op==='requestReset'){
+    const identifier=normalizeId(body.identifier)
+    check(identifier,'Entre un e-mail valide ou un numéro mobile ivoirien.')
+    await rateLimit(env,identifier,ip)
+    await ensureResetTable(db)
+    const row=await db.prepare('SELECT id FROM users WHERE identifier=?').bind(identifier).first()
+    if(row){
+      await db.prepare("UPDATE reset_requests SET status='expired' WHERE user_id=? AND status='issued' AND expires_at<?")
+        .bind(row.id,Date.now()).run()
+      const open=await db.prepare(
+        "SELECT id FROM reset_requests WHERE user_id=? AND status IN ('pending','issued') ORDER BY created_at DESC")
+        .bind(row.id).first()
+      if(!open)await db.prepare(
+        'INSERT INTO reset_requests(user_id,identifier,created_at) VALUES(?,?,?)')
+        .bind(row.id,identifier,Date.now()).run()
+    }
+    // Réponse identique que le compte existe ou non : pas d'énumération d'identifiants.
+    return Response.json({ok:true,message:'Si un compte existe avec cet identifiant, ta demande est transmise à l’équipe BabiPanier. Elle te transmettra un code temporaire par WhatsApp ou par ton canal habituel, valable 1 heure. Ne partage ce code avec personne d’autre.'})
+  }
+  if(body.op==='resetPassword'){
+    const identifier=normalizeId(body.identifier)
+    check(identifier,'Entre un e-mail valide ou un numéro mobile ivoirien.')
+    check(str(body.password,128)&&body.password.length>=8,'Nouveau mot de passe : 8 caractères minimum.')
+    check(normalizeResetCode(body.code).length===10,'Entre le code temporaire transmis par l’équipe BabiPanier.')
+    await rateLimit(env,identifier,ip)
+    await ensureResetTable(db)
+    const row=await db.prepare('SELECT * FROM users WHERE identifier=?').bind(identifier).first()
+    const reqRow=row&&await db.prepare(
+      "SELECT * FROM reset_requests WHERE user_id=? AND status='issued' ORDER BY issued_at DESC")
+      .bind(row.id).first()
+    check(reqRow&&reqRow.expires_at>Date.now(),'Code invalide ou expiré. Redemande un code à l’équipe BabiPanier.')
+    check(reqRow.attempts<5,'Trop d’essais avec ce code. Redemande un code à l’équipe BabiPanier.')
+    if(!timingSafeEqual(await resetCodeHash(identifier,body.code),reqRow.code_hash)){
+      await db.prepare('UPDATE reset_requests SET attempts=attempts+1 WHERE id=?').bind(reqRow.id).run()
+      throw new Error('Code incorrect. Vérifie le code transmis par l’équipe BabiPanier.')
+    }
+    const salt=hex(crypto.getRandomValues(new Uint8Array(16)).buffer)
+    await db.batch([
+      db.prepare('UPDATE users SET pass_hash=?,salt=? WHERE id=?')
+        .bind(await hashPassword(body.password,salt),salt,row.id),
+      db.prepare("UPDATE reset_requests SET status='used',used_at=? WHERE id=?").bind(Date.now(),reqRow.id),
+      db.prepare('DELETE FROM sessions WHERE user_id=?').bind(row.id)
+    ])
+    await audit(db,identifier,'resetPassword',row.id)
+    const token=await startSession(env,row.id)
+    return Response.json({ok:true,message:'Mot de passe réinitialisé. Tu es connecté.'},
+      {headers:{'Set-Cookie':sessionCookie(token)}})
   }
   check(user,'Connecte-toi pour continuer.')
   if(body.op==='logout'){
@@ -293,6 +378,29 @@ async function handleApi(req,env,url){
       ])
       await audit(db,user.identifier,'noShow',order.id)
       return Response.json({ok:true,message:'Non-retrait enregistré, sans avoir (règle du pilote).'})
+    }
+    case 'issueResetCode':{
+      check(user.team,'Code de réinitialisation réservé à l’équipe BabiPanier.')
+      await ensureResetTable(db)
+      const target=await db.prepare('SELECT * FROM reset_requests WHERE id=?').bind(body.id).first()
+      check(target&&['pending','issued'].includes(target.status),'Demande de réinitialisation introuvable ou déjà traitée.')
+      const code=newResetCode()
+      await db.prepare(
+        "UPDATE reset_requests SET status='issued',code_hash=?,attempts=0,expires_at=?,issued_by=?,issued_at=? WHERE id=?")
+        .bind(await resetCodeHash(target.identifier,code),Date.now()+RESET_TTL_MS,user.identifier,Date.now(),target.id).run()
+      await audit(db,user.identifier,'issueResetCode',target.identifier)
+      return Response.json({ok:true,message:'Code temporaire pour '+target.identifier+' : '+code+' — valable 1 heure, à usage unique. Transmets-le uniquement à la personne concernée, par WhatsApp ou en personne, après avoir vérifié que c’est bien elle. Il ne sera plus affiché.'})
+    }
+    case 'changePassword':{
+      check(str(body.password,128)&&body.password.length>=8,'Nouveau mot de passe : 8 caractères minimum.')
+      const row=await db.prepare('SELECT * FROM users WHERE id=?').bind(user.id).first()
+      check(row&&timingSafeEqual(await hashPassword(String(body.currentPassword||''),row.salt),row.pass_hash),
+        'Mot de passe actuel incorrect.')
+      const salt=hex(crypto.getRandomValues(new Uint8Array(16)).buffer)
+      await db.prepare('UPDATE users SET pass_hash=?,salt=? WHERE id=?')
+        .bind(await hashPassword(body.password,salt),salt,user.id).run()
+      await audit(db,user.identifier,'changePassword',user.id)
+      return Response.json({ok:true,message:'Mot de passe modifié.'})
     }
     default:throw new Error('Action inconnue.')
   }
